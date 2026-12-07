@@ -1,8 +1,8 @@
 # funtec-web
 
-Nueva plataforma web de **FUNTEC – Inoxidable JF**: un taller de Bogotá que fabrica a la medida lujos, accesorios y piezas en acero inoxidable y en hierro para tractomulas, camiones y volquetas.
+Nueva plataforma web de **FUNTEC – Inoxidable JF**: un taller de Bogotá que fabrica a la medida lujos y piezas en acero inoxidable para tractomulas, camiones y volquetas.
 
-> Estado: **Fase 1 — repositorio y Skills.** Todavía no hay código de la aplicación.
+> Estado: **Fase 2 — backend base completada.** Existe `GET /api/v1/health`; todavía no hay base de datos ni el resto de la API.
 
 ## Estructura
 
@@ -26,10 +26,22 @@ funtec-web/
 - Docker Desktop (PostgreSQL local)
 - Angular CLI 22, usado con `npx @angular/cli@22` (no hace falta instalarlo global)
 
+## Backend (fase 2)
+
+```bash
+cd backend
+npm ci
+cp .env.example .env        # valores de desarrollo; .env no se sube a git
+npm run build
+npm run start:local         # http://localhost:3000/api/v1/health
+```
+
+Verificación: `npm run typecheck`, `npm run lint`, `npm run test:unit` y `npm run test:integration`. La lista completa de comandos está en `CLAUDE.md`. En Windows, corre las pruebas desde una ruta con la unidad en mayúscula (`C:\...`).
+
 ## Fases
 
-1. Repositorio y Skills ← actual
-2. Backend base
+1. Repositorio y Skills ✔
+2. Backend base ← actual
 3. PostgreSQL y Prisma
 4. Módulos, API, script de carga y correo
 5. Frontend base

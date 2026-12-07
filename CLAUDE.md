@@ -74,4 +74,20 @@ Las reglas se editan solo en este archivo y las Skills solo en `.claude/skills/`
 
 ## Comandos
 
-*(Se completan cuando existan `frontend/` y `backend/`.)*
+### Backend (`backend/`, desde esa carpeta)
+
+| Comando | Qué hace |
+|---|---|
+| `npm ci` | Instala desde `package-lock.json` (la primera vez se usó `npm install`) |
+| `npm run dev` | API con recarga (`tsx watch --env-file=.env`) |
+| `npm run build` | Compila `src/` a `dist/` (sin pruebas) |
+| `npm start` | `node dist/server.js` (las variables las pone el entorno) |
+| `npm run start:local` | `node --env-file=.env dist/server.js` (copia antes `.env.example` a `.env`) |
+| `npm run typecheck` / `npm run lint` | TypeScript sin emitir / ESLint |
+| `npm run test:unit` | Vitest sobre `src/` |
+| `npm run test:integration` | Vitest + Supertest sobre `test/` |
+
+- Windows: ejecuta las pruebas desde una ruta con la unidad en **mayúscula** (`C:\...`). Con `c:\...` en minúscula, Vitest falla con `Cannot read properties of undefined (reading 'config')`.
+- Los scripts de npm para `worker` y para los scripts de catálogo y cotizaciones se agregan en la fase 4.
+
+*(Los comandos del frontend se completan cuando exista `frontend/`.)*
