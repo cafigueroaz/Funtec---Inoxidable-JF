@@ -1,0 +1,15 @@
+# Finales de línea LF en el repositorio, aunque se trabaje en Windows
+* text=auto eol=lf
+
+# Binarios
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.mp4 binary
+*.pdf binary

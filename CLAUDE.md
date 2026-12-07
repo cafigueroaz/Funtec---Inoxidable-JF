@@ -1,0 +1,77 @@
+# CLAUDE.md — funtec-web
+
+Contexto y reglas para trabajar en este repositorio. Las decisiones del proyecto están en `PROJECT_BRIEF.md`: léelo antes de cualquier tarea.
+
+## Reglas de oro
+
+- **No modifiques producción.** No toques www.inoxidablejf.com, el repo `inoxidable-jf`, Vercel, DNS ni Cloudflare sin autorización expresa de Cristian.
+- **No instales dependencias, no instales Skills nuevas, no ejecutes migraciones contra bases remotas y no despliegues** sin aprobación.
+- **No cambies el stack** sin consultarlo.
+- Trabaja por fases. Al cerrar cada una: compila, prueba, actualiza el README y resume qué se hizo y qué falta.
+- Inspecciona antes de modificar y nunca sobrescribas un archivo sin leerlo.
+- Si hay varias alternativas, explica brevemente las ventajas de cada una y recomienda una.
+- Sin sobreingeniería: la tecnología está al servicio del negocio.
+
+## Repositorio público
+
+Todo lo que se sube aquí lo puede ver cualquiera. **Nunca** subas:
+- `.env`, claves, tokens ni contraseñas (solo `.env.example`, con valores ficticios).
+- Correos personales, datos de clientes ni cotizaciones reales.
+- Precios ni costos de trabajos.
+- Fotos con placas visibles.
+- Respaldos de la base, exportaciones de cotizaciones, artefactos generados ni archivos temporales.
+
+Antes de cada commit, revisa `git status` y `git diff --cached`. Antes de publicar el repo y antes de cada push, revisa también el historial (`git log -p`): si un secreto llegó a un commit, se cambia la credencial y se limpia el historial. Detalle en la Skill `web-security-review`.
+
+## Stack (decidido)
+
+- **Frontend:** Angular 22, TypeScript strict, componentes standalone, SCSS, Signals, RxJS cuando haga falta, `@lucide/angular` y prerender (SSG). Crear la app con `npx @angular/cli@22` (el CLI global del PC es la 21).
+- **Backend:** Node 24.15+ (rama 24), Express 5, TypeScript, ESM, REST `/api/v1`, monolito modular.
+- **Datos:** PostgreSQL + **Prisma 7 con versión exacta** (sin `^` ni `~`; nunca `prisma@latest`), `@prisma/adapter-pg`. Nunca MongoDB. Todas las dependencias con versión exacta y `package-lock.json` versionado.
+- **Otros:** Zod 4, Helmet, CORS con lista blanca, rate limit, pino, Cloudinary (solo desde el script de carga), Swagger con `zod-to-openapi` v9 solo en desarrollo.
+- **v1 sin login:** no hay JWT, jose, bcryptjs, usuarios, panel ni rutas de administración. La API solo lee el catálogo y recibe cotizaciones.
+- **No usar:** Tailwind, Bootstrap, Angular Material, NgRx.
+
+## Mobile first (obligatorio)
+
+- Estilos base para el celular y `min-width` para ampliar. Breakpoints: 480, 768, 1024 y 1440.
+- Validar en 360, 390, 768, 1024 y 1440 px. **La versión móvil decide la aprobación.**
+- Sin scroll horizontal y nada que dependa de hover.
+- Objetivos táctiles: 44 × 44 px en botones, CTAs, menú, botón flotante y casillas; 24 × 24 px en enlaces dentro de un texto o del footer.
+
+## Marca y contenido
+
+- **FUNTEC**, con C. Nunca escribir el grado del acero. No inventar datos, certificaciones, reseñas ni fotos.
+- El material que se destaca es el **acero inoxidable**; los demás materiales no se promocionan.
+- No nombrar marcas ni modelos de vehículos hasta que `PROJECT_BRIEF.md` confirme la lista; la sección de marcas no se muestra mientras esté vacía.
+- Los datos de contacto salen solo de `PROJECT_BRIEF.md`, y en el código de `frontend/src/app/core/business-info.ts`.
+- Detalle en la Skill `funtec-brand`.
+
+## Skills del proyecto (`.claude/skills/`)
+
+| Skill | Cuándo |
+|---|---|
+| `funtec-brand` | Textos, colores, logo, imágenes y revisión de pantallas |
+| `technical-seo` | Páginas, metadatos, rutas, datos estructurados, sitemap y GA4 |
+| `nodejs-express-typescript` | Módulos, rutas, validaciones, script de carga y diseño de la API |
+| `postgresql-prisma` | `schema.prisma`, migraciones, permisos y consultas |
+| `web-security-review` | Al terminar un módulo, al cerrar cada fase y antes de desplegar |
+| `webapp-testing` | Pruebas con Playwright en las 5 resoluciones |
+| `modelo-y-esfuerzo` | Al empezar una tarea o una fase: qué modelo y qué esfuerzo usar |
+| `rapida` | Solo cuando Cristian escribe `/rapida <pregunta>`: respuesta corta con Haiku |
+
+Las Skills oficiales (frontend-design, angular-developer, angular-new-app y las de Prisma 7) **todavía no están instaladas**: se revisan y se aprueban antes.
+
+Las seis Skills técnicas (v3.1) quedaron aprobadas el 6 de diciembre de 2026; `modelo-y-esfuerzo` y `rapida` se crearon ese mismo día a pedido de Cristian. Cualquier cambio a una Skill se aprueba antes.
+
+## Antigravity
+
+Antigravity no lee `CLAUDE.md` ni `.claude/skills/` por sí solo. Por eso:
+- `AGENTS.md` carga este archivo completo.
+- `.agents/skills.json` le indica que use las Skills de `.claude/skills/`.
+
+Las reglas se editan solo en este archivo y las Skills solo en `.claude/skills/`. No se duplican en `.agents/`.
+
+## Comandos
+
+*(Se completan cuando existan `frontend/` y `backend/`.)*

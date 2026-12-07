@@ -1,0 +1,36 @@
+# Dependencias
+node_modules/
+
+# Builds y caché
+dist/
+.angular/
+*.tsbuildinfo
+
+# Cliente generado de Prisma
+backend/generated/
+
+# Variables de entorno (solo se versiona el ejemplo)
+.env
+.env.*
+!.env.example
+
+# Pruebas
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# Vercel
+.vercel/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Ajustes locales de Claude Code
+.claude/settings.local.json
