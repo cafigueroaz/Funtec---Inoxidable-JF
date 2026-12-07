@@ -1,0 +1,30 @@
+# PostgreSQL local para desarrollo y pruebas. Solo escucha en 127.0.0.1.
+# Las contraseñas vienen de backend/.env.admin (no se sube a git):
+#   docker compose --env-file .env.admin up -d --wait     (npm run db:up)
+name: funtec
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: funtec-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en backend/.env.admin}
+      FUNTEC_ADMIN_PASSWORD: ${FUNTEC_ADMIN_PASSWORD:?define FUNTEC_ADMIN_PASSWORD en backend/.env.admin}
+      FUNTEC_APP_PASSWORD: ${FUNTEC_APP_PASSWORD:?define FUNTEC_APP_PASSWORD en backend/.env.admin}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      # PostgreSQL 18 guarda los datos en una subcarpeta de /var/lib/postgresql.
+      - funtec-pgdata:/var/lib/postgresql
+      # Corre solo la primera vez, con el volumen vacío.
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  funtec-pgdata:

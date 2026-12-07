@@ -2,14 +2,14 @@
 
 Nueva plataforma web de **FUNTEC – Inoxidable JF**: un taller de Bogotá que fabrica a la medida lujos y piezas en acero inoxidable para tractomulas, camiones y volquetas.
 
-> Estado: **Fase 2 — backend base completada.** Existe `GET /api/v1/health`; todavía no hay base de datos ni el resto de la API.
+> Estado: **Fase 3 — PostgreSQL y Prisma completada.** Existe `GET /api/v1/health` y la base de datos (esquema, migraciones, permisos y seed de ejemplo); todavía no hay el resto de la API.
 
 ## Estructura
 
 ```
 funtec-web/
 ├── frontend/          Angular 22 + SSG (se crea en la fase 5)
-├── backend/           Express 5 + TypeScript + Prisma 7 + PostgreSQL (se crea en la fase 2)
+├── backend/           Express 5 + TypeScript + Prisma 7 + PostgreSQL (fases 2 y 3)
 ├── .claude/skills/    Skills del proyecto (Claude Code y Antigravity)
 ├── .agents/           Configuración de Antigravity (apunta a .claude/skills)
 ├── AGENTS.md          Reglas para Antigravity y otros agentes (carga CLAUDE.md)
@@ -26,29 +26,58 @@ funtec-web/
 - Docker Desktop (PostgreSQL local)
 - Angular CLI 22, usado con `npx @angular/cli@22` (no hace falta instalarlo global)
 
-## Backend (fase 2)
+## Backend (fases 2 y 3)
+
+Necesitas Docker Desktop abierto. Pasos desde un clon nuevo:
 
 ```bash
 cd backend
 npm ci
-cp .env.example .env        # valores de desarrollo; .env no se sube a git
+
+# 1) Crea backend/.env y backend/.env.admin copiando cada bloque de .env.example
+#    y cambiando las claves "cambia-esta-clave-…". Ninguno de los dos se sube a git.
+#    La clave de FUNTEC_APP_PASSWORD debe ser la misma que la de DATABASE_URL.
+
+npm run db:up               # PostgreSQL 18 en 127.0.0.1:5432 (crea roles y bases la primera vez)
+npm run db:generate         # cliente de Prisma (no se versiona)
+npm run db:migrate          # migraciones en funtec_dev
+npm run db:migrate:test     # migraciones en funtec_test (la usan las pruebas)
+npm run db:seed             # opcional: datos de ejemplo ficticios
+
 npm run build
 npm run start:local         # http://localhost:3000/api/v1/health
 ```
 
-Verificación: `npm run typecheck`, `npm run lint`, `npm run test:unit` y `npm run test:integration`. La lista completa de comandos está en `CLAUDE.md`. En Windows, corre las pruebas desde una ruta con la unidad en mayúscula (`C:\...`).
+Verificación: `npm run typecheck`, `npm run lint`, `npm run test:unit` y `npm run test:integration`. La lista completa de comandos está en `CLAUDE.md`. En Windows, corre las pruebas desde una ruta con la unidad en mayúscula (`C:...`).
+
+### Revisar la base a mano (sin instalar `psql`)
+
+Desde `backend/`, con el contenedor arriba:
+
+```bash
+# Tablas de la base de desarrollo
+docker compose --env-file .env.admin exec db psql -U funtec_admin -d funtec_dev -c 'dt'
+
+# Productos sembrados
+docker compose --env-file .env.admin exec db psql -U funtec_admin -d funtec_dev   -c 'SELECT slug, materials, status FROM "Product" ORDER BY "sortOrder"'
+
+# Permisos de la API sobre la tabla Lead
+docker compose --env-file .env.admin exec db psql -U funtec_admin -d funtec_dev -c 'dp "Lead"'
+```
+
+Si el puerto 5432 ya lo usa otro PostgreSQL, no lo apagues sin revisar de qué es: cambia el puerto publicado en `docker-compose.yml` y las URLs de los dos archivos `.env`.
 
 ## Fases
 
 1. Repositorio y Skills ✔
-2. Backend base ← actual
-3. PostgreSQL y Prisma
+2. Backend base ✔
+3. PostgreSQL y Prisma ← actual
 4. Módulos, API, script de carga y correo
 5. Frontend base
 6. Landing mobile first
 7. Integración
 8. SEO, pruebas y seguridad
-9. Hosting, despliegue de prueba y migración
+9. Hosting, despliegue de prueba y migración (incluye probar `pg_restore`)
 
 ## Relación con el sitio actual
 

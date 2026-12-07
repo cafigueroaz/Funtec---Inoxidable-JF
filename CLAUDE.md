@@ -85,8 +85,16 @@ Las reglas se editan solo en este archivo y las Skills solo en `.claude/skills/`
 | `npm run start:local` | `node --env-file=.env dist/server.js` (copia antes `.env.example` a `.env`) |
 | `npm run typecheck` / `npm run lint` | TypeScript sin emitir / ESLint |
 | `npm run test:unit` | Vitest sobre `src/` |
-| `npm run test:integration` | Vitest + Supertest sobre `test/` |
+| `npm run test:integration` | Vitest + Supertest sobre `test/` (incluye `test/db/`, que necesita PostgreSQL y `funtec_test` migrada) |
+| `npm run db:up` / `npm run db:down` | Levanta / apaga PostgreSQL 18 local en Docker (`docker-compose.yml`, lee `.env.admin`) |
+| `npm run db:generate` | `prisma generate`: cliente en `src/generated/prisma` (no se versiona; hay que correrlo en un clon nuevo antes de `typecheck`) |
+| `npm run db:migrate` | `prisma migrate dev` sobre `funtec_dev` (conexión de administración) |
+| `npm run db:migrate:test` | `prisma migrate deploy` sobre `funtec_test` |
+| `npm run db:seed` | Datos de ejemplo ficticios; se niega si la base no es local |
 
+- Base de datos: dos roles (`funtec_admin` dueño del esquema, `funtec_app` mínimo privilegio) y dos bases (`funtec_dev`, `funtec_test`). Variables en `backend/.env` (API) y `backend/.env.admin` (administración, solo en el PC), documentadas en `backend/.env.example`.
+- Nunca se edita una migración ya aplicada: se crea una nueva. Toda tabla o columna nueva trae sus `GRANT` y se actualiza `test/db/permissions.test.ts`.
+- `overrides.effect` en `package.json` fija un paquete indirecto de la CLI de Prisma por una vulnerabilidad; se puede quitar cuando Prisma 7 suba su propia versión.
 - Windows: ejecuta las pruebas desde una ruta con la unidad en **mayúscula** (`C:\...`). Con `c:\...` en minúscula, Vitest falla con `Cannot read properties of undefined (reading 'config')`.
 - Los scripts de npm para `worker` y para los scripts de catálogo y cotizaciones se agregan en la fase 4.
 

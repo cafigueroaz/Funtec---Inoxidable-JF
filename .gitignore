@@ -8,6 +8,10 @@ dist/
 
 # Cliente generado de Prisma
 backend/generated/
+backend/src/generated/
+
+# Copias de seguridad de la base (contienen datos personales)
+*.dump
 
 # Variables de entorno (solo se versiona el ejemplo)
 .env

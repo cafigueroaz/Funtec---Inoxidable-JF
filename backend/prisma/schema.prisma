@@ -1,0 +1,183 @@
+// Modelo de datos de FUNTEC (v1). Sin User: no hay login ni panel.
+// Sin precios, inventario ni stock en ninguna tabla.
+//
+// CHECK y GRANT NO se expresan aquí: se agregan a mano en el SQL de la migración.
+//   Category/Product/Service/GalleryItem/ProductImage:
+//     "sortOrder" >= 0; slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' (Category, Product, Service);
+//     ProductImage/GalleryItem: width > 0 y height > 0.
+//   Product: cardinality("materials") > 0.
+//   Lead: "notificationAttempts" BETWEEN 0 AND 5;
+//     marketingConsent = true  <=>  marketingConsentAt y marketingPolicyVersion no nulos.
+// Permisos del usuario de la API (funtec_app): ver la migración y test/db/permissions.test.ts.
+
+generator client {
+  provider = "prisma-client"
+  // Dentro de src/ para que tsc lo compile junto con el resto (rootDir = src). No se versiona.
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// El acero inoxidable es lo que la web destaca; los demás valores solo registran la realidad.
+enum Material {
+  STAINLESS_STEEL
+  PAINTED_IRON
+  ALUMINUM
+  OTHER
+}
+
+enum LeadStatus {
+  PENDING
+  CONTACTED
+  CLOSED
+}
+
+enum NotificationStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+model Category {
+  id          String            @id @default(uuid(7))
+  slug        String            @unique @db.VarChar(80)
+  name        String            @db.VarChar(80)
+  description String?           @db.VarChar(300)
+  sortOrder   Int               @default(0)
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+
+  products Product[]
+}
+
+model Product {
+  id              String            @id @default(uuid(7))
+  slug            String            @unique @db.VarChar(120)
+  name            String            @db.VarChar(120)
+  seoTitle        String            @db.VarChar(70)
+  metaDescription String            @db.VarChar(160)
+  summary         String            @db.VarChar(300)
+  description     String            @db.Text
+  categoryId      String
+  materials       Material[]
+  status          PublicationStatus @default(DRAFT)
+  sortOrder       Int               @default(0)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images       ProductImage[]
+  galleryItems GalleryItem[]
+  leads        Lead[]
+
+  @@index([status, sortOrder])
+  @@index([categoryId, status])
+}
+
+model ProductImage {
+  id        String   @id @default(uuid(7))
+  productId String
+  publicId  String   @db.VarChar(200)
+  width     Int
+  height    Int
+  alt       String   @db.VarChar(160)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+}
+
+model Service {
+  id              String            @id @default(uuid(7))
+  slug            String            @unique @db.VarChar(120)
+  name            String            @db.VarChar(120)
+  seoTitle        String            @db.VarChar(70)
+  metaDescription String            @db.VarChar(160)
+  summary         String            @db.VarChar(300)
+  description     String            @db.Text
+  status          PublicationStatus @default(DRAFT)
+  sortOrder       Int               @default(0)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+
+  leads Lead[]
+}
+
+model GalleryItem {
+  id        String            @id @default(uuid(7))
+  productId String?
+  publicId  String            @db.VarChar(200)
+  width     Int
+  height    Int
+  alt       String            @db.VarChar(160)
+  status    PublicationStatus @default(DRAFT)
+  sortOrder Int               @default(0)
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @db.Timestamptz(3)
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+}
+
+// Solo lo necesario para responder la cotización. Sin IP, user agent ni ubicación.
+model Lead {
+  id String @id @default(uuid(7))
+
+  // Contacto
+  name  String  @db.VarChar(100)
+  phone String  @db.VarChar(20) // normalizado con +57
+  email String? @db.VarChar(254)
+
+  // Pedido (marca y modelo opcionales, nunca obligatorios)
+  vehicleBrand String? @db.VarChar(60)
+  vehicleModel String? @db.VarChar(60)
+  productId    String?
+  serviceId    String?
+  message      String  @db.VarChar(2000)
+
+  // Autorización obligatoria (A): la pone el servidor
+  consentAt     DateTime @db.Timestamptz(3)
+  policyVersion String   @db.VarChar(40)
+
+  // Consentimiento comercial opcional (B), independiente de A
+  marketingConsent              Boolean   @default(false)
+  marketingConsentAt            DateTime? @db.Timestamptz(3)
+  marketingPolicyVersion        String?   @db.VarChar(40)
+  marketingConsentWithdrawnAt   DateTime? @db.Timestamptz(3)
+
+  // Control
+  dedupeHash String     @db.VarChar(64) // SHA-256 en hexadecimal
+  status     LeadStatus @default(PENDING)
+  contactedAt DateTime? @db.Timestamptz(3)
+
+  // Notificación (la maneja el worker)
+  notificationStatus      NotificationStatus @default(PENDING)
+  notificationAttempts    Int                @default(0)
+  notificationNextAt      DateTime           @default(now()) @db.Timestamptz(3)
+  notificationLockedUntil DateTime?          @db.Timestamptz(3)
+  notificationLastError   String?            @db.VarChar(200)
+  notifiedAt              DateTime?          @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  service Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  @@index([dedupeHash, createdAt])
+  @@index([notificationStatus, notificationNextAt])
+  @@index([status, createdAt])
+  @@index([phone])
+}

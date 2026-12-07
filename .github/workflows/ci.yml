@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 
-# Solo lectura del repositorio. Este workflow no usa secretos.
+# Solo lectura del repositorio. Este workflow no usa secretos de GitHub.
 permissions:
   contents: read
 
@@ -14,6 +14,35 @@ jobs:
     defaults:
       run:
         working-directory: backend
+
+    # PostgreSQL efímero: existe solo durante este job. Todas las contraseñas son
+    # inventadas y no sirven en ningún otro entorno.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: ci-postgres-ficticia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Conexión del superusuario, solo para db/init/01-init.sh (psql lee las variables PG*).
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: ci-postgres-ficticia
+      FUNTEC_ADMIN_PASSWORD: ci-admin-ficticia
+      FUNTEC_APP_PASSWORD: ci-app-ficticia
+      # Lo que leen Prisma y las pruebas.
+      ADMIN_DATABASE_URL: postgresql://funtec_admin:ci-admin-ficticia@localhost:5432/funtec_dev
+      TEST_ADMIN_DATABASE_URL: postgresql://funtec_admin:ci-admin-ficticia@localhost:5432/funtec_test
+      TEST_DATABASE_URL: postgresql://funtec_app:ci-app-ficticia@localhost:5432/funtec_test
+      DATABASE_URL: postgresql://funtec_app:ci-app-ficticia@localhost:5432/funtec_dev
+
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -22,7 +51,14 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      - name: Crear roles y bases (mismo script que Docker)
+        run: sh db/init/01-init.sh
+      - name: Generar el cliente de Prisma
+        run: npm run db:generate
+      - name: Aplicar las migraciones a la base de pruebas
+        run: npm run db:migrate:test
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test:unit
       - run: npm run test:integration
+      - run: npm run build
