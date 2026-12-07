@@ -7,7 +7,7 @@ Contexto y reglas para trabajar en este repositorio. Las decisiones del proyecto
 - **No modifiques producción.** No toques www.inoxidablejf.com, el repo `inoxidable-jf`, Vercel, DNS ni Cloudflare sin autorización expresa de Cristian.
 - **No instales dependencias, no instales Skills nuevas, no ejecutes migraciones contra bases remotas y no despliegues** sin aprobación.
 - **No cambies el stack** sin consultarlo.
-- Trabaja por fases. Al cerrar cada una: compila, prueba, actualiza el README y resume qué se hizo y qué falta.
+- Trabaja por fases. Al cerrar cada una: compila, prueba, actualiza el README, resume qué se hizo y qué falta, y escribe la bitácora de la fase (ver "Bitácora de fases").
 - Inspecciona antes de modificar y nunca sobrescribas un archivo sin leerlo.
 - Si hay varias alternativas, explica brevemente las ventajas de cada una y recomienda una.
 - Sin sobreingeniería: la tecnología está al servicio del negocio.
@@ -22,6 +22,23 @@ Todo lo que se sube aquí lo puede ver cualquiera. **Nunca** subas:
 - Respaldos de la base, exportaciones de cotizaciones, artefactos generados ni archivos temporales.
 
 Antes de cada commit, revisa `git status` y `git diff --cached`. Antes de publicar el repo y antes de cada push, revisa también el historial (`git log -p`): si un secreto llegó a un commit, se cambia la credencial y se limpia el historial. Detalle en la Skill `web-security-review`.
+
+## Bitácora de fases (solo local, nunca se sube)
+
+Al cerrar cada fase, después del commit, escribe `bitacora/fase-NN-<nombre-corto>.md` (por ejemplo, `bitacora/fase-04-modulos-api.md`). La carpeta `bitacora/` está en `.gitignore`: **nunca se sube a GitHub** ni se agrega con `git add -f`. Cristian la lee desde el celular, así que:
+
+- Español sencillo, frases cortas y listas en vez de tablas anchas.
+- Nada de claves, contraseñas, cadenas de conexión ni datos de clientes.
+
+Partes, en este orden:
+1. **Fase N — nombre — fecha.** Estado: commit (hash corto), si ya se hizo push y el resultado del CI. Si el push o el CI llegan después, se actualiza esa línea.
+2. **Qué se hizo**, en 5 a 10 puntos.
+3. **Decisiones** que se tomaron y por qué.
+4. **Cómo se comprobó**: pruebas y revisiones, con su resultado.
+5. **Qué queda pendiente** y qué tiene que hacer Cristian.
+6. **Comandos nuevos** que conviene recordar.
+
+Si la fase se reabre o algo cambia después, se actualiza el mismo archivo y se anota la fecha del cambio.
 
 ## Stack (decidido)
 

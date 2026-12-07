@@ -38,3 +38,6 @@ npm-debug.log*
 
 # Ajustes locales de Claude Code
 .claude/settings.local.json
+
+# Bitácora local de fases (solo en el PC de Cristian; nunca se sube)
+/bitacora/
