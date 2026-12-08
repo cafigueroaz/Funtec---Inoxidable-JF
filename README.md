@@ -2,14 +2,14 @@
 
 Nueva plataforma web de **FUNTEC – Inoxidable JF**: un taller de Bogotá que fabrica a la medida lujos y piezas en acero inoxidable para tractomulas, camiones y volquetas.
 
-> Estado: **Fase 3 — PostgreSQL y Prisma completada.** Existe `GET /api/v1/health` y la base de datos (esquema, migraciones, permisos y seed de ejemplo); todavía no hay el resto de la API.
+> Estado: **Fase 4 en curso (paso 4a: API).** Fases 1 a 3 completadas. La API ya lee el catálogo publicado (`GET /products`, `/products/:slug`, `/categories`, `/services`, `/gallery`) y recibe cotizaciones (`POST /leads`), además de `GET /health`. Faltan el worker de correo (4b) y los scripts locales de catálogo y cotizaciones (4c).
 
 ## Estructura
 
 ```
 funtec-web/
 ├── frontend/          Angular 22 + SSG (se crea en la fase 5)
-├── backend/           Express 5 + TypeScript + Prisma 7 + PostgreSQL (fases 2 y 3)
+├── backend/           Express 5 + TypeScript + Prisma 7 + PostgreSQL (fases 2 a 4)
 ├── .claude/skills/    Skills del proyecto (Claude Code y Antigravity)
 ├── .agents/           Configuración de Antigravity (apunta a .claude/skills)
 ├── AGENTS.md          Reglas para Antigravity y otros agentes (carga CLAUDE.md)
@@ -48,6 +48,10 @@ npm run build
 npm run start:local         # http://localhost:3000/api/v1/health
 ```
 
+### Documentación de la API (solo desarrollo)
+
+Con `SWAGGER_ENABLED=true` en `backend/.env` y `npm run dev`, Swagger queda en `http://localhost:3000/api/v1/docs/` y el documento OpenAPI en `/api/v1/docs/openapi.json`. Sale de los mismos esquemas Zod que validan la API. En producción no existe: el proceso ni arranca con `SWAGGER_ENABLED=true`, el módulo se carga solo en desarrollo y sus librerías son dependencias de desarrollo.
+
 Verificación: `npm run typecheck`, `npm run lint`, `npm run test:unit` y `npm run test:integration`. La lista completa de comandos está en `CLAUDE.md`. En Windows, corre las pruebas desde una ruta con la unidad en mayúscula (`C:...`).
 
 ### Revisar la base a mano (sin instalar `psql`)
@@ -71,8 +75,8 @@ Si el puerto 5432 ya lo usa otro PostgreSQL, no lo apagues sin revisar de qué e
 
 1. Repositorio y Skills ✔
 2. Backend base ✔
-3. PostgreSQL y Prisma ← actual
-4. Módulos, API, script de carga y correo
+3. PostgreSQL y Prisma ✔
+4. Módulos, API, script de carga y correo ← actual (4a API en curso; 4b worker y correo; 4c scripts)
 5. Frontend base
 6. Landing mobile first
 7. Integración

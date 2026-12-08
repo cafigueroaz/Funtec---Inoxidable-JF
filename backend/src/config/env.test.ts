@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './env.js';
 
 const DATABASE_URL = 'postgresql://funtec_app:clave-ficticia@localhost:5432/funtec_dev';
-const valid = { CORS_ORIGINS: 'http://localhost:4200', DATABASE_URL };
+const valid = { CORS_ORIGINS: 'http://localhost:4200', DATABASE_URL, PRIVACY_POLICY_VERSION: 'ejemplo-1' };
 
 describe('loadConfig', () => {
   it('aplica los valores por defecto', () => {
@@ -13,6 +13,8 @@ describe('loadConfig', () => {
       trustProxy: 0,
       logLevel: 'info',
       databaseUrl: DATABASE_URL,
+      privacyPolicyVersion: 'ejemplo-1',
+      swaggerEnabled: false,
     });
   });
 
@@ -51,7 +53,7 @@ describe('loadConfig', () => {
   });
 
   it('no arranca si falta DATABASE_URL y nombra la variable', () => {
-    expect(() => loadConfig({ CORS_ORIGINS: 'http://localhost:4200' })).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ CORS_ORIGINS: 'http://localhost:4200', PRIVACY_POLICY_VERSION: 'ejemplo-1' })).toThrow(/DATABASE_URL/);
   });
 
   it('DATABASE_URL debe ser una URL de PostgreSQL', () => {
@@ -77,5 +79,30 @@ describe('loadConfig', () => {
       expect(message).toMatch(/DATABASE_URL/);
       expect(message).not.toContain(secret);
     }
+  });
+
+  it('no arranca sin PRIVACY_POLICY_VERSION y nombra la variable', () => {
+    expect(() => loadConfig({ CORS_ORIGINS: valid.CORS_ORIGINS, DATABASE_URL })).toThrow(/PRIVACY_POLICY_VERSION/);
+  });
+
+  it('rechaza una PRIVACY_POLICY_VERSION con caracteres raros o demasiado larga', () => {
+    expect(() => loadConfig({ ...valid, PRIVACY_POLICY_VERSION: 'v 1' })).toThrow(/PRIVACY_POLICY_VERSION/);
+    expect(() => loadConfig({ ...valid, PRIVACY_POLICY_VERSION: 'x'.repeat(41) })).toThrow(/PRIVACY_POLICY_VERSION/);
+  });
+
+  describe('SWAGGER_ENABLED', () => {
+    it('en desarrollo se puede activar', () => {
+      expect(loadConfig({ ...valid, SWAGGER_ENABLED: 'true' }).swaggerEnabled).toBe(true);
+    });
+
+    it('con NODE_ENV=production y SWAGGER_ENABLED=true el proceso no arranca', () => {
+      const production = { ...valid, NODE_ENV: 'production', CORS_ORIGINS: 'https://www.inoxidablejf.com' };
+      expect(() => loadConfig({ ...production, SWAGGER_ENABLED: 'true' })).toThrow(/SWAGGER_ENABLED/);
+      expect(loadConfig({ ...production, SWAGGER_ENABLED: 'false' }).swaggerEnabled).toBe(false);
+    });
+
+    it('rechaza valores que no sean true o false', () => {
+      expect(() => loadConfig({ ...valid, SWAGGER_ENABLED: 'yes' })).toThrow(/SWAGGER_ENABLED/);
+    });
   });
 });

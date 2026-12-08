@@ -7,8 +7,10 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     corsOrigins: ['https://www.inoxidablejf.com'],
     trustProxy: 0,
     logLevel: 'silent',
-    // Valor ficticio: ninguna ruta de la fase 3 consulta la base.
+    // Valor ficticio: las pruebas sin base (salud, superficie, logs) no llegan a consultarla.
     databaseUrl: 'postgresql://funtec_app:clave-ficticia@localhost:5432/funtec_test',
+    privacyPolicyVersion: 'prueba-1',
+    swaggerEnabled: false,
     ...overrides,
   };
 }

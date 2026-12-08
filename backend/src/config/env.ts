@@ -8,6 +8,10 @@ export type Config = {
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   /** Conexión del usuario de la API (funtec_app). Nunca la de administración. */
   databaseUrl: string;
+  /** Versión vigente de la política de datos: la misma que muestra /politica-de-datos. */
+  privacyPolicyVersion: string;
+  /** Swagger solo existe en desarrollo: con NODE_ENV=production la configuración no es válida. */
+  swaggerEnabled: boolean;
 };
 
 /** Error de configuración: el mensaje nombra la variable, nunca su valor. */
@@ -70,6 +74,15 @@ const envSchema = z
       .string()
       .min(1, 'is required')
       .refine(isPostgresUrl, 'must be a PostgreSQL connection URL (postgresql://...)'),
+    PRIVACY_POLICY_VERSION: z
+      .string()
+      .min(1, 'is required')
+      .max(40, 'must have at most 40 characters')
+      .regex(/^[A-Za-z0-9._-]+$/, 'may only contain letters, digits, ".", "_" and "-"'),
+    SWAGGER_ENABLED: z
+      .enum(['true', 'false'], 'must be "true" or "false"')
+      .default('false')
+      .transform((value) => value === 'true'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.some((origin) => !origin.startsWith('https://'))) {
@@ -77,6 +90,13 @@ const envSchema = z
         code: 'custom',
         path: ['CORS_ORIGINS'],
         message: 'in production every origin must use https',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.SWAGGER_ENABLED) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SWAGGER_ENABLED'],
+        message: 'must be "false" in production (Swagger only exists in development)',
       });
     }
   });
@@ -95,5 +115,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy: parsed.TRUST_PROXY,
     logLevel: parsed.LOG_LEVEL,
     databaseUrl: parsed.DATABASE_URL,
+    privacyPolicyVersion: parsed.PRIVACY_POLICY_VERSION,
+    swaggerEnabled: parsed.SWAGGER_ENABLED,
   };
 }

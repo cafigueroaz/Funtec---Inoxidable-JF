@@ -5,7 +5,7 @@ description: Arquitectura y convenciones del backend de FUNTEC (Node 24, Express
 
 # Backend FUNTEC — Express 5 + TypeScript
 
-> **Estado:** v3.1, aprobada por Cristian el 6 de diciembre de 2026. El código de FUNTEC WEB todavía no existe. La estructura base viene del plan aprobado (v4). Lo marcado *(propuesto)* es un nombre, archivo, variable o comando que se confirma al crearlo; no es algo que ya exista.
+> **Estado:** v3.2 (7 de diciembre de 2026, fase 4, paso 4a). v3.1 la aprobó Cristian el 6 de diciembre de 2026; los cambios de la v3.2 vienen de las decisiones que aprobó para la fase 4 (OpenAPI en `src/docs/`, teléfonos, valores del worker, opción C del tiempo de llenado). **Ya existen** la API de lectura, `POST /leads`, el manejo de errores y la documentación (`src/docs/`). Siguen *(propuestos)* el worker, `mailer.ts` y los scripts locales (pasos 4b y 4c): su nombre, archivo, variable o comando se confirma al crearlos.
 
 ## De qué se encarga esta Skill
 - **Es responsable de:** la estructura del backend, los patrones de Express 5, los contratos de la API (revisión de diseño de API incluida aquí), la validación con Zod, OpenAPI, el flujo de `POST /leads`, el worker de notificaciones y los scripts locales.
@@ -28,35 +28,41 @@ backend/src/modules/<modulo>/
   <modulo>.routes.ts      rutas + middleware validate
   <modulo>.controller.ts  recibe req/res, llama al service, responde
   <modulo>.service.ts     lógica y acceso a datos con Prisma
-  <modulo>.schemas.ts     esquemas Zod (entrada y salida) + registro OpenAPI
+  <modulo>.schemas.ts     esquemas Zod (entrada y salida); no conocen OpenAPI
 ```
 - Módulos de la v1: **products, categories, services, gallery, leads y health**.
 - **No hay módulos auth ni users.** La administración visual queda para una fase futura.
 - Funciones exportadas, no clases. Crea un archivo solo si de verdad se necesita.
-- Lo compartido va en `src/lib/` (prisma, http-error, pagination, openapi y `mailer.ts`, que está en el plan) y `src/middlewares/`.
+- Los routers y los services reciben el cliente de Prisma como parámetro (`productsRouter(prisma)`), no lo importan: así las pruebas usan el mismo código con su propia conexión.
+- Lo compartido va en `src/lib/` (prisma, http-error, pagination, slug, text, phone, lead-hash y `mailer.ts`, que está en el plan) y `src/middlewares/`. La documentación OpenAPI va aparte, en `src/docs/`.
 - `backend/scripts/` guarda las herramientas locales. **Nunca se importan desde `src/`** (regla `no-restricted-imports` del lint) y el build de producción las excluye *(propuesto: un `tsconfig.build.json` que solo incluya `src/`)*.
 
 ## Express 5
 - **`req.query` es un getter de solo lectura.** El middleware `validate` guarda lo validado en `res.locals` *(propuesto: `res.locals.validated` con `body`, `query` y `params`)* y el controller lo lee de ahí. Nunca reasignes `req.query` ni uses `req.body` o `req.params` sin validar.
 - **Promesas rechazadas:** Express 5 pasa al manejador de errores los rechazos de los handlers `async`. No uses envoltorios tipo `asyncHandler` ni `express-async-errors`.
 - Sintaxis de rutas de Express 5: comodines con nombre (`/*splat`) y opcionales con llaves (`{/:param}`). No copies patrones de Express 4.
-- `express.json({ limit })` solo en las rutas que reciben cuerpo (hoy, `POST /leads`).
+- `express.json({ limit })` solo en las rutas que reciben cuerpo (hoy, `POST /leads`, con `20kb`).
+- **Consultas de `Lead`: siempre con `select` explícito.** El usuario de la API solo puede leer 19 de sus columnas (no `consentAt`, `policyVersion`, `status`…): un `findFirst` sin `select` pide todas y PostgreSQL lo rechaza. Con `satisfies Prisma.<Modelo>Select` el `select` queda tipado sin perder sus campos.
+- Las lecturas del catálogo filtran en la consulta (producto publicado **y** categoría publicada) y las salidas se pasan por su esquema Zod estricto antes de responder.
 
 ## Errores
 - `HttpError(status, code, message, details?)` en `src/lib/`. Los services lanzan `HttpError`; los controllers no atrapan errores.
 - Un solo `errorHandler` al final:
   - Zod → 400 `VALIDATION_ERROR`, con `details` que lista solo los campos inválidos.
-  - Prisma: `P2002` y `P2003` → 409; `P2025` → 404.
+  - Errores de `express.json` (`entity.parse.failed`, `entity.too.large`, charset…) → **400** con `INVALID_JSON`, `PAYLOAD_TOO_LARGE` o `INVALID_BODY`, y un mensaje propio: la v1 solo usa 200, 201, 400, 403, 404, 429 y 500, así que no existen 413 ni 415.
+  - Prisma: `P2002` y `P2003` → 409; `P2025` → 404. Se reconocen por `err.name === 'PrismaClientKnownRequestError'` (sin importar el cliente generado) y nunca se devuelve el mensaje de la base.
   - Lo desconocido → 500 `INTERNAL_ERROR` con un mensaje genérico.
 - Lo que nunca sale al cliente está en web-security-review (sección "Errores y logs"). El detalle técnico va solo al log.
 
 ## Validación y esquemas compartidos
 - Cada módulo tiene sus esquemas Zod en `<modulo>.schemas.ts`. **Son la única fuente** para:
   - Validar entradas en la API.
-  - Generar la documentación OpenAPI.
+  - Generar la documentación OpenAPI (`src/docs/` los usa tal cual; no se copian).
   - Validar los archivos que lee `scripts/load-catalog.ts`.
 - Esquemas de entrada **estrictos**: los campos desconocidos se rechazan.
 - La normalización (recortar espacios, quitar caracteres de control, teléfono con +57) va en el esquema, con los criterios de web-security-review.
+- **Teléfono** (`src/lib/phone.ts`, aprobado): celular de 10 dígitos que empieza por 3, o fijo `60` + 8 dígitos (todas las ciudades). Acepta espacios, guiones y prefijo `+57` o `57`; se guarda como `+57…`. No acepta otros países.
+- **Texto** (`src/lib/text.ts`): `cleanLine` (una línea) y `cleanMultiline` (el mensaje) quitan controles y caracteres invisibles y normalizan a NFC; en campos opcionales, vacío cuenta como ausente. Antes de limpiar se limita el largo bruto (4 veces el máximo) para no procesar textos enormes. Para caracteres invisibles en un código fuente, escribe siempre la secuencia `\uXXXX` visible: un carácter invisible literal pasa desapercibido y hace fallar el lint.
 
 ## Diseño de la API (revisión)
 - Prefijo `/api/v1`. Recursos en plural y en inglés. JSON en camelCase.
@@ -91,17 +97,25 @@ backend/src/modules/<modulo>/
 - Lo público solo ve lo publicado o activo. No existe `?status=`.
 - **`GET /health`** (aprobado): responde `200` si el proceso de la API atiende. **No consulta la base** (decidido el 23 de noviembre) y no devuelve nada más que el estado. Pasa por el rate limit general.
 
-## OpenAPI
-- `@asteasolutions/zod-to-openapi` v9 (compatible con Zod 4): cada `*.schemas.ts` registra sus esquemas y rutas.
-- `swagger-ui-express` es dependencia de **desarrollo** y se carga con un `import()` dinámico solo si Swagger está activo y `NODE_ENV` no es `production`. En producción la ruta `/api/v1/docs` no existe.
+## OpenAPI (decidido: `src/docs/`, solo desarrollo)
+- Todo vive en `src/docs/`: `openapi.ts` arma el documento OpenAPI 3.1 con `@asteasolutions/zod-to-openapi` v9 (compatible con Zod 4), usando **los mismos esquemas** de los módulos; `index.ts` entrega el router (Swagger UI en `/api/v1/docs/` y el JSON en `/api/v1/docs/openapi.json`, con su propia CSP sin scripts en línea).
+- Los `*.schemas.ts` **no** llaman a `.openapi()` ni registran nada: `.openapi()` solo existe en los esquemas creados después de `extendZodWithOpenApi`, y los módulos se cargan antes. Por eso los esquemas salen en línea (sin `components/schemas`). No nombres esquemas con `z.globalRegistry`: filtra un campo `id` al documento y tampoco crea referencias.
+- `@asteasolutions/zod-to-openapi`, `swagger-ui-express` y `@types/swagger-ui-express` son **devDependencies** (versión exacta).
+- **Producción nunca la carga** (tres capas):
+  1. `server.ts` la carga con `await import('./docs/index.js')` solo si `config.swaggerEnabled && config.nodeEnv !== 'production'`. Ningún otro archivo de `src/` la importa.
+  2. La configuración no arranca con `NODE_ENV=production` y `SWAGGER_ENABLED=true`, y `createApp` lanza un error si recibe `docsHandler` en producción.
+  3. `dist/` sí incluye `docs/` (el compilador sigue el `import()`), pero nunca se ejecuta, y en una instalación de producción (`npm ci --omit=dev`) sus librerías no existen.
+- Pruebas (`backend/test/docs/`): arrancan `src/server.ts` como proceso aparte con un gancho (`test/fixtures/block-docs-*.mjs`) que hace fallar cualquier carga de las dos librerías, más un control negativo (en desarrollo con Swagger activo y el bloqueo puesto, el servidor no arranca) y uno positivo (sin bloqueo, sí sirve). Además hay una prueba estática de imports y otra de que las librerías están solo en `devDependencies`. Si cambias `server.ts` o `app.ts`, corre `npm run test:integration`.
+- Si agregas un endpoint (con aprobación), registra su ruta en `openapi.ts`; una prueba exige que el documento tenga exactamente los endpoints aprobados y que el cuerpo de `/leads` coincida con `LeadInputSchema`.
 
 ## Flujo de `POST /leads`
-1. Middlewares en este orden: rate limit, revisión de `Origin`, `express.json`, `validate`.
-2. Honeypot lleno: responde 201 sin tocar la base.
-3. Comprueba la autorización obligatoria (`acceptedPolicy` y `policyVersion` contra la configuración del servidor). El consentimiento comercial se lee aparte y nunca bloquea el envío.
-4. En una transacción: la protección contra duplicados de postgresql-prisma e inserción con la notificación pendiente y los dos consentimientos guardados por separado.
-5. Responde **201** cuando la transacción se confirma.
+1. Middlewares en este orden: `Cache-Control: no-store`, rate limit (15 por hora por IP, `LEADS_RATE_LIMIT`), revisión de `Origin` (403 `FORBIDDEN_ORIGIN` si viene y no está en la lista; sin `Origin` pasa), `express.json({ limit: '20kb' })`, `validate`. El `no-store` va también en los errores.
+2. Honeypot (`confirmContact`) con contenido: responde 201 sin tocar la base.
+3. Comprueba la autorización obligatoria (`acceptedPolicy` y `policyVersion` contra `PRIVACY_POLICY_VERSION` del servidor; si no coincide, 400 `POLICY_VERSION_MISMATCH`). El consentimiento comercial se lee aparte y nunca bloquea el envío.
+4. En una transacción interactiva (`createLead`): `pg_advisory_xact_lock(hashtextextended(huella, 0))` (con `::text` para que `$queryRaw` no falle con la columna `void`), búsqueda en la ventana de 30 minutos (`DEDUPE_WINDOW_MS`) e inserción con la notificación pendiente y los dos consentimientos guardados por separado. La huella es SHA-256 de teléfono + producto o servicio + mensaje normalizado + casilla comercial. Opciones `{ maxWait: 5000, timeout: 10000 }`.
+5. Responde **201** `{ data: { status: 'received' } }` cuando la transacción se confirma: igual para nuevo, duplicado y honeypot, sin id.
 6. **La API no envía correos** ni lanza tareas en segundo plano después de responder. Si el proceso se cae, el lead ya está guardado y pendiente.
+7. Los logs y los errores nunca llevan nombre, teléfono, correo ni mensaje. El 429 se registra con la ruta (sin query) y sin IP.
 
 ## Worker de notificaciones (`src/worker.ts`, propuesto)
 - Proceso **separado** de la API (`node dist/worker.js`), con el mismo usuario de base que la API.
@@ -156,15 +170,19 @@ Herramienta **local**, solo desde el PC del propietario, con la conexión de adm
 ## Scripts de npm *(propuestos)*
 - `dev`, `build`, `start`, `start:worker`, `lint`, `test:unit` y `test:integration`. Los nombres se confirman al crear el `package.json` y se anotan en CLAUDE.md.
 
+## Decidido el 7 de diciembre de 2026 (fase 4)
+1. **Valores del worker (aprobados):** ciclo de 30 segundos, bloqueo de 5 minutos, lote de 10 y esperas de 1, 5, 15 y 60 minutos (5 intentos; el quinto fallido queda en `FAILED`).
+2. **Proveedor de correo (aprobado):** Brevo, llamado con `fetch` desde `src/lib/mailer.ts`, sin SDK. Se revisa su documentación oficial antes de programarlo. Sin cuenta, los avisos quedan pendientes sin perderse.
+3. **Tiempo mínimo de llenado (aprobado):** opción C. No hay token ni endpoint `form-token`.
+4. **"Reclamo en trámite" (Ley 1581):** **no entra** en la fase 4; `scripts/leads.ts` no lo incluye.
+5. **Datos de ejemplo:** solo ficticios, en `backend/data/catalog.example/`.
+
 ## Pendiente de aprobación
-1. **Valores del worker:** intervalo del ciclo, duración del bloqueo y tabla de backoff (propuestos arriba).
-2. **Proveedor para enviar correos** para `src/lib/mailer.ts` (Brevo es el candidato).
-3. **Tiempo mínimo de llenado:** si se aprueba la opción A de web-security-review, se agrega el endpoint `GET /api/v1/leads/form-token` y el token se exige en `POST /leads`. Hasta entonces no existe.
-4. **Compartir los esquemas Zod con el frontend** (opcional; agregaría Zod al frontend). El backend sigue siendo la autoridad.
+1. **Compartir los esquemas Zod con el frontend** (opcional; agregaría Zod al frontend). El backend sigue siendo la autoridad.
 
 ## Antes de cerrar un módulo
 - [ ] Solo endpoints aprobados, con sus contratos de entrada y salida.
-- [ ] Zod en todas las entradas, en las salidas y en el registro OpenAPI.
+- [ ] Zod en todas las entradas y en las salidas; la ruta registrada en `src/docs/openapi.ts`.
 - [ ] Ningún import de `scripts/` desde `src/`; `dist/` sin scripts.
 - [ ] Pruebas de webapp-testing pasando, `tsc` sin errores, lint limpio.
 - [ ] Revisión con la Skill web-security-review.

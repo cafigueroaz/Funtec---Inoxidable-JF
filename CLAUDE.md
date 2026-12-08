@@ -79,7 +79,7 @@ Si la fase se reabre o algo cambia después, se actualiza el mismo archivo y se 
 
 Las Skills oficiales (frontend-design, angular-developer, angular-new-app y las de Prisma 7) **todavía no están instaladas**: se revisan y se aprueban antes.
 
-Las seis Skills técnicas (v3.1) quedaron aprobadas el 6 de diciembre de 2026; `modelo-y-esfuerzo` y `rapida` se crearon ese mismo día a pedido de Cristian. Cualquier cambio a una Skill se aprueba antes.
+Las seis Skills técnicas (v3.1) quedaron aprobadas el 6 de diciembre de 2026; `modelo-y-esfuerzo` y `rapida` se crearon ese mismo día a pedido de Cristian. Cualquier cambio a una Skill se aprueba antes. Con la aprobación de la fase 4, `nodejs-express-typescript` pasó a v3.2 (7 de diciembre de 2026): OpenAPI en `src/docs/` y decisiones de la fase.
 
 ## Antigravity
 
@@ -96,13 +96,13 @@ Las reglas se editan solo en este archivo y las Skills solo en `.claude/skills/`
 | Comando | Qué hace |
 |---|---|
 | `npm ci` | Instala desde `package-lock.json` (la primera vez se usó `npm install`) |
-| `npm run dev` | API con recarga (`tsx watch --env-file=.env`) |
+| `npm run dev` | API con recarga (`tsx watch --env-file=.env`). Con `SWAGGER_ENABLED=true` en `.env`, la documentación queda en `http://localhost:3000/api/v1/docs/` (solo desarrollo; con `NODE_ENV=production` el proceso no arranca) |
 | `npm run build` | Compila `src/` a `dist/` (sin pruebas) |
 | `npm start` | `node dist/server.js` (las variables las pone el entorno) |
 | `npm run start:local` | `node --env-file=.env dist/server.js` (copia antes `.env.example` a `.env`) |
 | `npm run typecheck` / `npm run lint` | TypeScript sin emitir / ESLint |
 | `npm run test:unit` | Vitest sobre `src/` |
-| `npm run test:integration` | Vitest + Supertest sobre `test/` (incluye `test/db/`, que necesita PostgreSQL y `funtec_test` migrada) |
+| `npm run test:integration` | Vitest + Supertest sobre `test/` (incluye `test/db/` y `test/api/`, que necesitan PostgreSQL y `funtec_test` migrada, y `test/docs/`, que arranca `src/server.ts` como proceso aparte para comprobar que producción nunca carga la documentación) |
 | `npm run db:up` / `npm run db:down` | Levanta / apaga PostgreSQL 18 local en Docker (`docker-compose.yml`, lee `.env.admin`) |
 | `npm run db:generate` | `prisma generate`: cliente en `src/generated/prisma` (no se versiona; hay que correrlo en un clon nuevo antes de `typecheck`) |
 | `npm run db:migrate` | `prisma migrate dev` sobre `funtec_dev` (conexión de administración) |
