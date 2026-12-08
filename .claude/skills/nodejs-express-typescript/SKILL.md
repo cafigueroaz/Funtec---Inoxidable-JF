@@ -5,7 +5,7 @@ description: Arquitectura y convenciones del backend de FUNTEC (Node 24, Express
 
 # Backend FUNTEC — Express 5 + TypeScript
 
-> **Estado:** v3.2 (7 de diciembre de 2026, fase 4, paso 4a). v3.1 la aprobó Cristian el 6 de diciembre de 2026; los cambios de la v3.2 vienen de las decisiones que aprobó para la fase 4 (OpenAPI en `src/docs/`, teléfonos, valores del worker, opción C del tiempo de llenado). **Ya existen** la API de lectura, `POST /leads`, el manejo de errores y la documentación (`src/docs/`). Siguen *(propuestos)* el worker, `mailer.ts` y los scripts locales (pasos 4b y 4c): su nombre, archivo, variable o comando se confirma al crearlos.
+> **Estado:** v3.3 (8 de diciembre de 2026, fase 4, paso 4b), aprobada por Cristian. v3.1 la aprobó Cristian el 6 de diciembre de 2026; los cambios de la v3.2 y la v3.3 vienen de las decisiones que aprobó para la fase 4 (OpenAPI en `src/docs/`, teléfonos, valores del worker, opción C del tiempo de llenado, Brevo por `fetch`). **Ya existen** la API de lectura, `POST /leads`, el manejo de errores, la documentación (`src/docs/`), el worker (`src/worker.ts` y `src/worker/`) y `src/lib/mailer.ts`. Siguen *(propuestos)* los scripts locales (paso 4c): su nombre, archivo, variable o comando se confirma al crearlos.
 
 ## De qué se encarga esta Skill
 - **Es responsable de:** la estructura del backend, los patrones de Express 5, los contratos de la API (revisión de diseño de API incluida aquí), la validación con Zod, OpenAPI, el flujo de `POST /leads`, el worker de notificaciones y los scripts locales.
@@ -19,7 +19,7 @@ description: Arquitectura y convenciones del backend de FUNTEC (Node 24, Express
 - ESM: `"type": "module"`, `module` y `moduleResolution` en `nodenext`, e imports relativos con extensión `.js`.
 - **Versiones exactas** en `package.json` (con `save-exact=true` en `.npmrc` *(propuesto)*) y `package-lock.json` en el repo. Instalación con `npm ci`.
 - Desarrollo con `tsx watch`. Producción con `tsc` y luego `node dist/server.js` (API) y `node dist/worker.js` (worker).
-- `src/app.ts` arma la app sin `listen` (la usan las pruebas). `src/server.ts` solo arranca la API. `src/worker.ts` *(propuesto)* solo arranca el worker.
+- `src/app.ts` arma la app sin `listen` (la usan las pruebas). `src/server.ts` solo arranca la API. `src/worker.ts` solo arranca el worker.
 - Configuración en `src/config/` *(propuesto: `env.ts`)*: lee `process.env`, valida con Zod y exporta un objeto tipado. Si algo falta, el proceso no arranca. Con `NODE_ENV=production` no acepta Swagger activo.
 
 ## Monolito modular (estructura del plan v4)
@@ -34,7 +34,7 @@ backend/src/modules/<modulo>/
 - **No hay módulos auth ni users.** La administración visual queda para una fase futura.
 - Funciones exportadas, no clases. Crea un archivo solo si de verdad se necesita.
 - Los routers y los services reciben el cliente de Prisma como parámetro (`productsRouter(prisma)`), no lo importan: así las pruebas usan el mismo código con su propia conexión.
-- Lo compartido va en `src/lib/` (prisma, http-error, pagination, slug, text, phone, lead-hash y `mailer.ts`, que está en el plan) y `src/middlewares/`. La documentación OpenAPI va aparte, en `src/docs/`.
+- Lo compartido va en `src/lib/` (prisma, http-error, pagination, slug, text, phone, lead-hash y `mailer.ts`) y `src/middlewares/`. La documentación OpenAPI va aparte, en `src/docs/`.
 - `backend/scripts/` guarda las herramientas locales. **Nunca se importan desde `src/`** (regla `no-restricted-imports` del lint) y el build de producción las excluye *(propuesto: un `tsconfig.build.json` que solo incluya `src/`)*.
 
 ## Express 5
@@ -117,20 +117,27 @@ backend/src/modules/<modulo>/
 6. **La API no envía correos** ni lanza tareas en segundo plano después de responder. Si el proceso se cae, el lead ya está guardado y pendiente.
 7. Los logs y los errores nunca llevan nombre, teléfono, correo ni mensaje. El 429 se registra con la ruta (sin query) y sin IP.
 
-## Worker de notificaciones (`src/worker.ts`, propuesto)
-- Proceso **separado** de la API (`node dist/worker.js`), con el mismo usuario de base que la API.
+## Worker de notificaciones (`src/worker.ts` y `src/worker/`)
+- Proceso **separado** de la API (`node dist/worker.js`), con el mismo usuario de base que la API (`funtec_app`). No abre ningún puerto.
+- Estructura: `src/worker.ts` (arranque y señales), `src/worker/loop.ts` (el bucle), `src/worker/notifications.ts` (reclamo, envío y reintentos), `src/worker/email.ts` (plantilla del aviso) y `src/config/worker-env.ts` (`loadWorkerConfig`, **aparte** de la configuración de la API: el worker no usa CORS, puerto ni política de datos).
 - **PostgreSQL como cola**, sin dependencia de cola: el volumen esperado es de pocas cotizaciones al día y la base ya existe. Una cola externa solo se propone si ese volumen cambia.
-- Cada ciclo (intervalo configurable; *propuesto*: 30 segundos):
-  1. **Reclama trabajos de forma atómica** con la sentencia de postgresql-prisma ("Reclamo de notificaciones"). Dos workers nunca toman el mismo lead.
-  2. Envía cada correo mediante `src/lib/mailer.ts`, con timeout.
-  3. **Éxito:** marca la notificación como enviada y guarda la hora.
-  4. **Fallo:** guarda un código de error corto, devuelve el lead a pendiente y programa el siguiente intento con **backoff** *(propuesto: 1, 5, 15 y 60 minutos, configurable)*.
-  5. **Al quinto intento fallido:** estado `FAILED`, definitivo. No hay más reintentos automáticos: se registra como error en el log y se ve en `scripts/leads.ts`.
+- Cada ciclo (valores aprobados, configurables por variable de entorno y validados al arrancar):
+  1. **Cierra los avisos agotados** (`failExhaustedLocks`): los que quedaron en `SENDING` con el bloqueo vencido y 5 intentos pasan a `FAILED`. Va antes del reclamo (ver postgresql-prisma).
+  2. **Reclama trabajos de forma atómica** (`claimLeads`) con la sentencia de postgresql-prisma ("Reclamo de notificaciones"). Dos workers nunca toman el mismo lead.
+  3. Envía cada correo mediante `src/lib/mailer.ts`, con timeout (10 s por envío).
+  4. **Éxito:** marca la notificación como enviada y guarda la hora. Solo quien tiene el reclamo vigente (mismo número de intento) puede cerrarlo.
+  5. **Fallo:** guarda un código de error corto, devuelve el lead a pendiente y programa el siguiente intento con **backoff** (1, 5, 15 y 60 minutos tras los fallos 1 a 4).
+  6. **Al quinto intento fallido:** estado `FAILED`, definitivo. No hay más reintentos automáticos: se registra como error en el log y se ve en `scripts/leads.ts`.
+- Valores por defecto, en variables opcionales: ciclo de 30 s (`WORKER_INTERVAL_SECONDS`), bloqueo de 5 min (`WORKER_LOCK_MINUTES`), lote de 10 (`WORKER_BATCH_SIZE`), esperas `1,5,15,60` (`WORKER_BACKOFF_MINUTES`) y envío de 10 s (`MAIL_SEND_TIMEOUT_SECONDS`). La configuración **no arranca** si el bloqueo no cubre el peor caso de un lote (lote x tiempo de envío), o cualquier otro valor está fuera de rango.
+- Si el ciclo reclamó un lote completo, hay trabajo acumulado y el siguiente empieza sin esperar. Los ciclos nunca se solapan (espera encadenada, no `setInterval`). Una caída de la base se registra y el bucle sigue.
 - **Recuperación:** si el worker se cae a mitad de un envío, el bloqueo del lead vence y se vuelve a reclamar.
-- La entrega es **"al menos una vez"**: en ese caso raro puede llegar un correo repetido. Si el proveedor acepta una clave de idempotencia, se usa el id del lead.
-- Al recibir `SIGTERM`, termina el lote en curso y sale.
-- Registra en el log cada reclamo, éxito, fallo e intento, con el id del lead y sin datos personales.
-- El aviso va a `ventas@inoxidablejf.com`, que ya recibe con Cloudflare Email Routing. **Enviar** es otra configuración: el proveedor de envío queda detrás de `src/lib/mailer.ts` y **todavía no está configurado** (pendiente; Brevo es el candidato). Sin proveedor, el worker no puede enviar y los leads quedan pendientes, sin perderse.
+- **Entrega "al menos una vez".** Brevo, revisado en su documentación oficial el 8 de diciembre de 2026, **no documenta idempotencia** (ni cabecera ni campo que evite duplicados), así que no se inventa una. En el caso raro de que el worker caiga justo después de enviar, puede llegar un aviso repetido; cada correo lleva la **referencia** (id de la cotización) para reconocerlo. Se prefiere un repetido a un aviso perdido.
+- Al recibir `SIGTERM` o `SIGINT`, termina el lote en curso y sale (con un tope de lote x tiempo de envío; lo que quede reclamado vence solo y se recupera).
+- Registra en el log cada reclamo, éxito, fallo e intento (`event`, `leadId`, `attempt`, `code`), sin datos personales. Del error de un envío se guarda solo el código corto de `MailerError`: ni el mensaje del proveedor ni el de red.
+- **`src/lib/mailer.ts`:** interfaz mínima `send({ subject, html })`; hoy, Brevo (`POST https://api.brevo.com/v3/smtp/email`, cabecera `api-key`, éxito 2xx). Remitente y destinatario fijos, salen de la configuración. Solo `htmlContent` (la documentación pide elegir un tipo de cuerpo). Asunto de una sola línea y con largo limitado. Sin SDK, con `redirect: 'error'` (la clave viaja en una cabecera). Códigos de fallo: `BREVO_HTTP_<estado>[_<código>]`, `BREVO_TIMEOUT` y `BREVO_NETWORK`. El `endpoint` es una opción de la fábrica solo para pruebas (servidor falso local), no una variable de entorno.
+- **Plantilla (`email.ts`):** escapa todo lo que escribió el cliente (HTML) y el asunto no lleva nada suyo (solo el nombre del producto o servicio del catálogo).
+- El aviso va a `MAIL_TO` (`ventas@inoxidablejf.com`, que ya recibe con Cloudflare Email Routing). **Enviar** es otra configuración: el proveedor es Brevo y **todavía no hay cuenta**, ni remitente verificado (SPF, DKIM y DMARC en Cloudflare). Sin `BREVO_API_KEY` el worker arranca, avisa una vez en el log, **no reclama nada** y los leads quedan pendientes, sin perderse. Con la clave, `MAIL_SENDER_EMAIL` y `MAIL_TO` son obligatorios.
+- **Un aviso que falla por un problema de configuración** (clave inválida, remitente sin verificar) gasta sus 5 intentos en unos 81 minutos y queda `FAILED`. No se pierde, porque sigue en la base, pero reponerlo necesita una función aprobada en `scripts/leads.ts` o un `UPDATE` manual con la conexión de administración.
 - **Hosting:** necesita un proceso siempre encendido junto a la API. Nada de esto funciona en funciones serverless.
 
 ## Carga del catálogo (`scripts/load-catalog.ts`)
@@ -167,15 +174,16 @@ Herramienta **local**, solo desde el PC del propietario, con la conexión de adm
 ## Logs
 - `pino` + `pino-http`, con un id por petición. Las reglas de qué no se registra están en web-security-review.
 
-## Scripts de npm *(propuestos)*
-- `dev`, `build`, `start`, `start:worker`, `lint`, `test:unit` y `test:integration`. Los nombres se confirman al crear el `package.json` y se anotan en CLAUDE.md.
+## Scripts de npm
+- Existen: `dev`, `dev:worker`, `build`, `start`, `start:local`, `start:worker`, `start:worker:local`, `typecheck`, `lint`, `test:unit` y `test:integration`; están en CLAUDE.md. Los de los scripts de catálogo y cotizaciones se confirman en el paso 4c.
 
 ## Decidido el 7 de diciembre de 2026 (fase 4)
 1. **Valores del worker (aprobados):** ciclo de 30 segundos, bloqueo de 5 minutos, lote de 10 y esperas de 1, 5, 15 y 60 minutos (5 intentos; el quinto fallido queda en `FAILED`).
-2. **Proveedor de correo (aprobado):** Brevo, llamado con `fetch` desde `src/lib/mailer.ts`, sin SDK. Se revisa su documentación oficial antes de programarlo. Sin cuenta, los avisos quedan pendientes sin perderse.
+2. **Proveedor de correo (aprobado):** Brevo, llamado con `fetch` desde `src/lib/mailer.ts`, sin SDK. Su documentación oficial se revisó el 8 de diciembre antes de programarlo (no documenta idempotencia). Sin cuenta, los avisos quedan pendientes sin perderse.
 3. **Tiempo mínimo de llenado (aprobado):** opción C. No hay token ni endpoint `form-token`.
 4. **"Reclamo en trámite" (Ley 1581):** **no entra** en la fase 4; `scripts/leads.ts` no lo incluye.
 5. **Datos de ejemplo:** solo ficticios, en `backend/data/catalog.example/`.
+6. **Corrección del reclamo (paso 4b):** la sentencia de la Skill postgresql-prisma pasó a exigir `"notificationAttempts" < 5` y se cierran como `FAILED` los avisos agotados antes de reclamar, porque el CHECK de la base hacía fallar el lote entero (ver postgresql-prisma, "Reclamo de notificaciones").
 
 ## Pendiente de aprobación
 1. **Compartir los esquemas Zod con el frontend** (opcional; agregaría Zod al frontend). El backend sigue siendo la autoridad.

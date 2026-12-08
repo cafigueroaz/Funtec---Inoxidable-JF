@@ -5,7 +5,7 @@ description: Modelado relacional, roles y permisos de mínimo privilegio, migrac
 
 # PostgreSQL + Prisma 7 — FUNTEC
 
-> **Estado:** v3.1, aprobada por Cristian el 6 de diciembre de 2026. El código de FUNTEC WEB todavía no existe. Lo marcado *(propuesto)* es un nombre de rol, columna o script que se confirma al crearlo; no es algo que ya exista.
+> **Estado:** v3.2 (8 de diciembre de 2026, fase 4, paso 4b), aprobada por Cristian: la sentencia de reclamo se corrigió al probar el worker (ver "Reclamo de notificaciones"). v3.1 la aprobó Cristian el 6 de diciembre de 2026. Lo marcado *(propuesto)* es un nombre de rol, columna o script que se confirma al crearlo; no es algo que ya exista.
 
 ## De qué se encarga esta Skill
 - **Es responsable de:** versión e instalación de Prisma, modelo de datos, índices, restricciones, **roles y permisos**, el SQL de los **duplicados** y del **reclamo de notificaciones**, migraciones, seeds, copias de seguridad y restauración.
@@ -76,25 +76,29 @@ description: Modelado relacional, roles y permisos de mínimo privilegio, migrac
 - Funciona con un pooler en modo transacción, porque el bloqueo es de transacción. No requiere permisos especiales.
 
 ## Reclamo de notificaciones (atómico)
-Una sola sentencia, con `$queryRaw` en plantilla etiquetada. Dos workers nunca toman el mismo lead:
+Una sola sentencia, con `$queryRaw` en plantilla etiquetada (`claimLeads`, en `src/worker/notifications.ts`). Dos workers nunca toman el mismo lead. Los valores entre `${}` son parámetros: el bloqueo en segundos (aprobado: 5 minutos), el tope de intentos (5) y el tamaño del lote (aprobado: 10).
 ```sql
 UPDATE "Lead"
 SET "notificationStatus" = 'SENDING',
-    "notificationLockedUntil" = now() + interval '5 minutes',
+    "notificationLockedUntil" = now() + make_interval(secs => ${lockSeconds}),
     "notificationAttempts" = "notificationAttempts" + 1,
     "updatedAt" = now()
 WHERE id IN (
   SELECT id FROM "Lead"
-  WHERE ("notificationStatus" = 'PENDING' AND "notificationNextAt" <= now())
-     OR ("notificationStatus" = 'SENDING' AND "notificationLockedUntil" < now())
+  WHERE "notificationAttempts" < ${maxAttempts}
+    AND (("notificationStatus" = 'PENDING' AND "notificationNextAt" <= now())
+      OR ("notificationStatus" = 'SENDING' AND "notificationLockedUntil" < now()))
   ORDER BY "notificationNextAt"
-  LIMIT 10
+  LIMIT ${batchSize}
   FOR UPDATE SKIP LOCKED
 )
-RETURNING id;
+RETURNING id, "notificationAttempts" AS attempts;
 ```
 - Como es SQL directo, Prisma no pone `updatedAt`: la sentencia lo pone con `"updatedAt" = now()`.
-- La duración del bloqueo y el tamaño del lote son *propuestos* (nodejs-express-typescript, "Pendiente de aprobación").
+- **Por qué `"notificationAttempts" < 5` (corrección de la v3.2):** la versión anterior no lo tenía. Si un worker caía durante el quinto intento, reclamar ese aviso otra vez sumaba un sexto y el CHECK (`"notificationAttempts" BETWEEN 0 AND 5`) hacía fallar **todo** el UPDATE, o sea todo el lote.
+- **Cierre previo de esos casos (`failExhaustedLocks`):** antes de cada reclamo, una segunda sentencia pasa a `FAILED` los avisos en `SENDING` con el bloqueo vencido y 5 intentos, con `"notificationLastError" = 'WORKER_STOPPED_AT_LAST_ATTEMPT'`.
+- **Cierre del envío:** `UPDATE` con `WHERE id`, `"notificationStatus" = 'SENDING'` y `"notificationAttempts"` igual al intento reclamado. Así un worker lento, cuyo bloqueo venció y otro reclamó, no pisa el estado del nuevo.
+- **Las esperas del reintento** (1, 5, 15 y 60 minutos tras los fallos 1 a 4) las calcula el worker y escribe en `"notificationNextAt"`; el quinto fallo pasa a `FAILED`.
 
 ## Roles y permisos (mínimo privilegio)
 - **Dos usuarios** (decididos):

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "tsx watch --env-file=.env src/server.ts",
+    "dev:worker": "tsx watch --env-file=.env src/worker.ts",
     "build": "prisma generate && node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
     "db:up": "docker compose --env-file .env.admin up -d --wait",
     "db:down": "docker compose --env-file .env.admin down",
@@ -18,6 +19,8 @@
     "db:seed": "prisma db seed",
     "start": "node dist/server.js",
     "start:local": "node --env-file=.env dist/server.js",
+    "start:worker": "node dist/worker.js",
+    "start:worker:local": "node --env-file=.env dist/worker.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test:unit": "vitest run --dir src",

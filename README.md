@@ -2,7 +2,7 @@
 
 Nueva plataforma web de **FUNTEC – Inoxidable JF**: un taller de Bogotá que fabrica a la medida lujos y piezas en acero inoxidable para tractomulas, camiones y volquetas.
 
-> Estado: **Fase 4 en curso (paso 4a: API).** Fases 1 a 3 completadas. La API ya lee el catálogo publicado (`GET /products`, `/products/:slug`, `/categories`, `/services`, `/gallery`) y recibe cotizaciones (`POST /leads`), además de `GET /health`. Faltan el worker de correo (4b) y los scripts locales de catálogo y cotizaciones (4c).
+> Estado: **Fase 4 en curso (pasos 4a y 4b hechos).** Fases 1 a 3 completadas. La API ya lee el catálogo publicado (`GET /products`, `/products/:slug`, `/categories`, `/services`, `/gallery`) y recibe cotizaciones (`POST /leads`), además de `GET /health`. Un worker aparte envía el aviso de cada cotización (4b; el proveedor de correo, Brevo, todavía no está configurado, así que los avisos esperan sin perderse). Faltan los scripts locales de catálogo y cotizaciones (4c).
 
 ## Estructura
 
@@ -52,6 +52,10 @@ npm run start:local         # http://localhost:3000/api/v1/health
 
 Con `SWAGGER_ENABLED=true` en `backend/.env` y `npm run dev`, Swagger queda en `http://localhost:3000/api/v1/docs/` y el documento OpenAPI en `/api/v1/docs/openapi.json`. Sale de los mismos esquemas Zod que validan la API. En producción no existe: el proceso ni arranca con `SWAGGER_ENABLED=true`, el módulo se carga solo en desarrollo y sus librerías son dependencias de desarrollo.
 
+### Worker de avisos
+
+Es un proceso aparte de la API (`npm run dev:worker`, o `npm run build` y `npm run start:worker:local`). Cada 30 segundos reclama hasta 10 cotizaciones pendientes y envía el aviso a `MAIL_TO` por la API de Brevo. Si un envío falla, reintenta a 1, 5, 15 y 60 minutos; el quinto fallo queda como `FAILED`. Sin `BREVO_API_KEY` arranca, avisa en el log y no reclama nada: las cotizaciones quedan pendientes y no se pierden. Las variables están comentadas en `backend/.env.example` (valores ficticios). La entrega es "al menos una vez": Brevo no documenta idempotencia, así que en un caso raro puede llegar un aviso repetido; cada aviso lleva la referencia de la cotización.
+
 Verificación: `npm run typecheck`, `npm run lint`, `npm run test:unit` y `npm run test:integration`. La lista completa de comandos está en `CLAUDE.md`. En Windows, corre las pruebas desde una ruta con la unidad en mayúscula (`C:...`).
 
 ### Revisar la base a mano (sin instalar `psql`)
@@ -76,7 +80,7 @@ Si el puerto 5432 ya lo usa otro PostgreSQL, no lo apagues sin revisar de qué e
 1. Repositorio y Skills ✔
 2. Backend base ✔
 3. PostgreSQL y Prisma ✔
-4. Módulos, API, script de carga y correo ← actual (4a API en curso; 4b worker y correo; 4c scripts)
+4. Módulos, API, script de carga y correo ← actual (4a API ✔; 4b worker y correo ✔; 4c scripts)
 5. Frontend base
 6. Landing mobile first
 7. Integración

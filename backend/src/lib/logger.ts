@@ -15,6 +15,9 @@ export function createLogger(level: string, destination?: DestinationStream): Lo
           'res.headers["set-cookie"]',
           'headers.authorization',
           'headers.cookie',
+          // Clave del proveedor de correo: el mailer no registra cabeceras, pero si alguna vez llegara a un log.
+          'headers["api-key"]',
+          'req.headers["api-key"]',
         ],
         censor: '[redacted]',
       },
