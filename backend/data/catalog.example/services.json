@@ -1,0 +1,12 @@
+[
+  {
+    "slug": "servicio-ejemplo",
+    "name": "Servicio de ejemplo",
+    "seoTitle": "Servicio de ejemplo",
+    "metaDescription": "Texto de ejemplo para la descripción de un servicio.",
+    "summary": "Resumen de ejemplo de un servicio.",
+    "description": "Descripción de ejemplo. No es un servicio real.",
+    "sortOrder": 1,
+    "status": "PUBLISHED"
+  }
+]

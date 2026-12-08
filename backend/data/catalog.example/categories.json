@@ -1,0 +1,16 @@
+[
+  {
+    "slug": "bumpers",
+    "name": "Bumpers",
+    "description": "Categoría de ejemplo.",
+    "sortOrder": 1,
+    "status": "PUBLISHED"
+  },
+  {
+    "slug": "tanques",
+    "name": "Tanques",
+    "description": "Categoría de ejemplo.",
+    "sortOrder": 2,
+    "status": "PUBLISHED"
+  }
+]

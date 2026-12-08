@@ -1,0 +1,18 @@
+[
+  {
+    "file": "galeria-1.png",
+    "alt": "Imagen de galería de ejemplo",
+    "productSlug": "producto-ejemplo-1",
+    "sortOrder": 2,
+    "status": "PUBLISHED"
+  },
+  {
+    "publicId": "ejemplo/galeria-1",
+    "width": 1200,
+    "height": 900,
+    "alt": "Imagen de galería de ejemplo",
+    "productSlug": "producto-ejemplo-1",
+    "sortOrder": 1,
+    "status": "PUBLISHED"
+  }
+]

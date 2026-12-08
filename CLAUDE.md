@@ -102,6 +102,8 @@ Las reglas se editan solo en este archivo y las Skills solo en `.claude/skills/`
 | `npm run start:local` | `node --env-file=.env dist/server.js` (copia antes `.env.example` a `.env`) |
 | `npm run dev:worker` | Worker de avisos con recarga (`tsx watch --env-file=.env src/worker.ts`). Sin `BREVO_API_KEY` no reclama nada |
 | `npm run start:worker` / `npm run start:worker:local` | `node dist/worker.js` (variables del entorno) / con `--env-file=.env` |
+| `npm run catalog:load -- [--dry-run] [--dir <carpeta>] [--images-dir <carpeta>]` | Carga el catálogo de `backend/data/catalog/` (con Cloudinary). Local, con la conexión de administración (`.env.admin`). Valida todo antes de tocar nada; pide confirmación (`PRODUCCION` si la base no es local). `--cleanup` y `--cleanup-unused` borran imágenes pendientes de Cloudinary |
+| `npm run leads -- <comando>` (`list`, `show`, `contact`, `withdraw-marketing`) | Cotizaciones desde la terminal: consultar, filtrar, marcar contactada y registrar el retiro del consentimiento comercial. Nada más |
 | `npm run typecheck` / `npm run lint` | TypeScript sin emitir / ESLint |
 | `npm run test:unit` | Vitest sobre `src/` |
 | `npm run test:integration` | Vitest + Supertest sobre `test/` (incluye `test/db/` y `test/api/`, que necesitan PostgreSQL y `funtec_test` migrada, y `test/docs/`, que arranca `src/server.ts` como proceso aparte para comprobar que producción nunca carga la documentación) |
@@ -115,6 +117,6 @@ Las reglas se editan solo en este archivo y las Skills solo en `.claude/skills/`
 - Nunca se edita una migración ya aplicada: se crea una nueva. Toda tabla o columna nueva trae sus `GRANT` y se actualiza `test/db/permissions.test.ts`.
 - `overrides.effect` en `package.json` fija un paquete indirecto de la CLI de Prisma por una vulnerabilidad; se puede quitar cuando Prisma 7 suba su propia versión.
 - Windows: ejecuta las pruebas desde una ruta con la unidad en **mayúscula** (`C:\...`). Con `c:\...` en minúscula, Vitest falla con `Cannot read properties of undefined (reading 'config')`.
-- Los scripts de npm para los scripts de catálogo y cotizaciones se agregan en el paso 4c.
+- `catalog:load` y `leads` usan `tsx --env-file=.env.admin`: necesitan `backend/.env.admin` (en `.env.example` están las variables de Cloudinary, `CATALOG_IMAGES_DIR` y `CATALOG_STATE_DIR`). El manifiesto de imágenes pendientes vive fuera del repositorio (por defecto, `~/.funtec-web`).
 
 *(Los comandos del frontend se completan cuando exista `frontend/`.)*

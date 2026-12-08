@@ -2,7 +2,7 @@
 
 Nueva plataforma web de **FUNTEC – Inoxidable JF**: un taller de Bogotá que fabrica a la medida lujos y piezas en acero inoxidable para tractomulas, camiones y volquetas.
 
-> Estado: **Fase 4 en curso (pasos 4a y 4b hechos).** Fases 1 a 3 completadas. La API ya lee el catálogo publicado (`GET /products`, `/products/:slug`, `/categories`, `/services`, `/gallery`) y recibe cotizaciones (`POST /leads`), además de `GET /health`. Un worker aparte envía el aviso de cada cotización (4b; el proveedor de correo, Brevo, todavía no está configurado, así que los avisos esperan sin perderse). Faltan los scripts locales de catálogo y cotizaciones (4c).
+> Estado: **Fase 4 en curso (pasos 4a, 4b y 4c hechos; falta cerrarla).** Fases 1 a 3 completadas. La API ya lee el catálogo publicado (`GET /products`, `/products/:slug`, `/categories`, `/services`, `/gallery`) y recibe cotizaciones (`POST /leads`), además de `GET /health`. Un worker aparte envía el aviso de cada cotización (4b; el proveedor de correo, Brevo, todavía no está configurado, así que los avisos esperan sin perderse). Dos herramientas locales del propietario cargan el catálogo (con Cloudinary) y consultan las cotizaciones (4c).
 
 ## Estructura
 
@@ -56,6 +56,22 @@ Con `SWAGGER_ENABLED=true` en `backend/.env` y `npm run dev`, Swagger queda en `
 
 Es un proceso aparte de la API (`npm run dev:worker`, o `npm run build` y `npm run start:worker:local`). Cada 30 segundos reclama hasta 10 cotizaciones pendientes y envía el aviso a `MAIL_TO` por la API de Brevo. Si un envío falla, reintenta a 1, 5, 15 y 60 minutos; el quinto fallo queda como `FAILED`. Sin `BREVO_API_KEY` arranca, avisa en el log y no reclama nada: las cotizaciones quedan pendientes y no se pierden. Las variables están comentadas en `backend/.env.example` (valores ficticios). La entrega es "al menos una vez": Brevo no documenta idempotencia, así que en un caso raro puede llegar un aviso repetido; cada aviso lleva la referencia de la cotización.
 
+### Herramientas locales (solo en tu PC)
+
+Usan la conexión de **administración** de `backend/.env.admin` y las credenciales de Cloudinary. Nunca se despliegan ni las importa la API.
+
+```bash
+npm run catalog:load -- --dry-run     # muestra qué cambiaría, sin tocar nada
+npm run catalog:load                  # valida todo, muestra el plan, pide confirmación y aplica
+npm run catalog:load -- --cleanup-unused   # borra de Cloudinary lo que ya no se usa (DESPUÉS de desplegar el frontend)
+npm run leads -- list --status PENDING
+npm run leads -- show <id>            # el id o sus primeros 8 caracteres
+npm run leads -- contact <id>         # marca como contactada
+npm run leads -- withdraw-marketing <teléfono>
+```
+
+El catálogo sale de `backend/data/catalog/` (no se sube a GitHub) y las fotos de `CATALOG_IMAGES_DIR`. En `backend/data/catalog.example/` hay un molde ficticio con su `LEEME.md`. Si algo del catálogo está mal, **no se cambia nada**; que algo falte en el archivo **nunca lo archiva**; contra una base que no es local hay que escribir `PRODUCCION` para confirmar.
+
 Verificación: `npm run typecheck`, `npm run lint`, `npm run test:unit` y `npm run test:integration`. La lista completa de comandos está en `CLAUDE.md`. En Windows, corre las pruebas desde una ruta con la unidad en mayúscula (`C:...`).
 
 ### Revisar la base a mano (sin instalar `psql`)
@@ -80,7 +96,7 @@ Si el puerto 5432 ya lo usa otro PostgreSQL, no lo apagues sin revisar de qué e
 1. Repositorio y Skills ✔
 2. Backend base ✔
 3. PostgreSQL y Prisma ✔
-4. Módulos, API, script de carga y correo ← actual (4a API ✔; 4b worker y correo ✔; 4c scripts)
+4. Módulos, API, script de carga y correo ← actual (4a API ✔; 4b worker y correo ✔; 4c scripts ✔)
 5. Frontend base
 6. Landing mobile first
 7. Integración

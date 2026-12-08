@@ -5,7 +5,7 @@ description: Arquitectura y convenciones del backend de FUNTEC (Node 24, Express
 
 # Backend FUNTEC — Express 5 + TypeScript
 
-> **Estado:** v3.3 (8 de diciembre de 2026, fase 4, paso 4b), aprobada por Cristian. v3.1 la aprobó Cristian el 6 de diciembre de 2026; los cambios de la v3.2 y la v3.3 vienen de las decisiones que aprobó para la fase 4 (OpenAPI en `src/docs/`, teléfonos, valores del worker, opción C del tiempo de llenado, Brevo por `fetch`). **Ya existen** la API de lectura, `POST /leads`, el manejo de errores, la documentación (`src/docs/`), el worker (`src/worker.ts` y `src/worker/`) y `src/lib/mailer.ts`. Siguen *(propuestos)* los scripts locales (paso 4c): su nombre, archivo, variable o comando se confirma al crearlos.
+> **Estado:** v3.4 (8 de diciembre de 2026, fase 4, paso 4c), aprobada por Cristian. v3.1 la aprobó Cristian el 6 de diciembre de 2026; los cambios posteriores vienen de las decisiones que aprobó para la fase 4 (OpenAPI en `src/docs/`, teléfonos, valores del worker, opción C del tiempo de llenado, Brevo y Cloudinary por `fetch`). **Ya existe todo lo de la v1:** la API de lectura, `POST /leads`, el manejo de errores, la documentación (`src/docs/`), el worker (`src/worker.ts` y `src/worker/`), `src/lib/mailer.ts` y los scripts locales (`scripts/`).
 
 ## De qué se encarga esta Skill
 - **Es responsable de:** la estructura del backend, los patrones de Express 5, los contratos de la API (revisión de diseño de API incluida aquí), la validación con Zod, OpenAPI, el flujo de `POST /leads`, el worker de notificaciones y los scripts locales.
@@ -141,41 +141,48 @@ backend/src/modules/<modulo>/
 - **Hosting:** necesita un proceso siempre encendido junto a la API. Nada de esto funciona en funciones serverless.
 
 ## Carga del catálogo (`scripts/load-catalog.ts`)
-Herramienta **local**, solo desde el PC del propietario, con la conexión de administración y las credenciales de Cloudinary en un archivo de entorno local *(propuesto: `backend/.env.admin`)*.
+Herramienta **local**, solo desde el PC del propietario, con la conexión de administración y las credenciales de Cloudinary en `backend/.env.admin` (`ADMIN_DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`). Uso: `npm run catalog:load -- [--dry-run] [--dir <carpeta>] [--images-dir <carpeta>]`.
 
-1. **Lee** los archivos de `backend/data/catalog/` (categorías, productos con sus materiales e imágenes, servicios y galería). Las fotos originales no van en el repo público: el archivo de datos las referencia en una carpeta local *(propuesto: variable `CATALOG_IMAGES_DIR`)*.
-2. **Valida todo antes de tocar nada** con los esquemas Zod compartidos:
-   - Estructura, longitudes, slugs únicos, referencias entre archivos (cada producto con una categoría existente) y material declarado.
-   - Que cada imagen exista y sea JPG, PNG o WebP de tamaño razonable.
-   - **Un archivo vacío, incompleto o mal formado detiene el script sin cambiar nada.**
-3. **Calcula los cambios** contra la base y los muestra: qué se crea, qué cambia y qué se archiva. Con `--dry-run` *(propuesto)* termina aquí.
-4. **Archivar es explícito:** un producto solo se archiva si el archivo lo marca `ARCHIVED`. **Que un producto falte en el archivo nunca lo archiva:** el script lo reporta como "está en la base pero no en el archivo" y se detiene hasta resolverlo. Así un archivo vacío o recortado no puede vaciar el catálogo.
-5. **Sube a Cloudinary solo las imágenes nuevas**, con un `public_id` determinista *(propuesto: `funtec/<slug>/<hash del archivo>`)* y sin sobrescribir. Volver a correr el script no duplica imágenes.
-6. **Escribe en PostgreSQL en una sola transacción** (upsert por slug).
-7. **Cloudinary y PostgreSQL no comparten transacción.** Si la escritura en la base falla:
-   - El script borra de Cloudinary las imágenes que subió **en esa misma corrida** (las que no existían antes).
-   - Si esa limpieza también falla, escribe un manifiesto local fuera del repo con los `public_id` pendientes de borrar, y un modo de limpieza del mismo script los procesa después *(nombre del archivo y del modo: propuestos)*.
-   - Las imágenes que dejan de usarse por un cambio no se borran en ese momento (la web publicada todavía las muestra). Quedan listadas para borrarlas después del nuevo despliegue del frontend.
-8. Si el destino es producción, pide escribir una confirmación *(propuesto: `PRODUCCION`)* y recuerda hacer una copia de seguridad antes.
-9. Después de cargar en producción, se recompila y se despliega el frontend (technical-seo, "Prerender").
+- **Estructura:** `scripts/load-catalog.ts` es solo el arranque; la lógica está en `scripts/lib/` (`catalog-schemas`, `catalog-load`, `catalog-plan`, `catalog-apply`, `cloudinary`, `manifest`, `image-info`, `confirm`, `admin-env`, `load-catalog-run`). Pueden importar de `src/` (esquemas, `slug`, `text`, `prisma`); `src/` nunca importa de `scripts/`.
+- **Datos:** cuatro listas JSON en `backend/data/catalog/` (`categories.json`, `services.json`, `products.json`, `gallery.json`). Esa carpeta **no se sube a git**; el molde ficticio está en `backend/data/catalog.example/` (con su `LEEME.md` y fotos de ejemplo). Las fotos originales van en una carpeta local fuera del repo (`CATALOG_IMAGES_DIR` o `--images-dir`). Una imagen de producto es `{ file, alt }` y su orden en la lista es su orden en la web. Una foto de galería es `file` (nueva) o `publicId` con `width` y `height` (ya subida, por ejemplo para archivarla).
+
+Flujo:
+1. **Lee y valida todo antes de tocar nada**, con esquemas Zod estrictos (límites de la base, campos desconocidos rechazados). Junta todos los problemas en una pasada. **Un archivo ausente, vacío, mal formado o incompleto, o un catálogo con las cuatro listas vacías, detiene el script sin cambiar nada.**
+   - Referencias entre archivos (categoría de cada producto, producto de cada foto), slugs únicos, materiales declarados (al menos uno).
+   - Un producto `PUBLISHED` necesita su categoría `PUBLISHED` y al menos una imagen.
+   - **Regla de marca:** se rechaza escribir el grado del acero (por ejemplo "acero inoxidable" seguido de un número, "AISI", "18/8").
+   - Imágenes: existen dentro de la carpeta de fotos (una ruta que se sale de ella se rechaza), son JPG, PNG o WebP de hasta 10 MB y 12 000 px por lado. Formato y medidas se leen del propio archivo (`image-info.ts`, sin librerías).
+2. **Calcula el plan** contra la base (función pura `buildPlan`): qué se crea, qué cambia (con los campos), qué imágenes se suben y cuáles dejan de usarse. Con `--dry-run` termina aquí.
+3. **Que algo falte en el archivo nunca lo archiva.** Lo que está en la base, no está en el archivo y no está `ARCHIVED` se lista como "faltante" y el script se detiene sin cambiar nada. Para retirarlo se agrega al archivo con `"status": "ARCHIVED"`.
+4. **Confirmación escrita antes de escribir.** Base local: `s`. Cualquier otra base se trata como **producción**: hay que escribir `PRODUCCION`, y la pregunta recuerda la copia de seguridad (`pg_dump`). Sin terminal interactiva no escribe.
+5. **Sube a Cloudinary solo las imágenes que la base todavía no tiene**, con `public_id` determinista (`funtec/<slug>/<hash>` para productos y `funtec/gallery/<hash>` para la galería, con el SHA-256 del contenido) y `overwrite=false`. Volver a correr el script no duplica imágenes. Si las medidas que devuelve Cloudinary no coinciden con las del archivo, no se escribe nada.
+6. **Escribe en PostgreSQL en una sola transacción** (upsert por slug: categorías, servicios, productos con sus imágenes y galería). Las imágenes de un producto son exactamente las del archivo.
+7. **Cloudinary y PostgreSQL no comparten transacción.** Si una subida o la escritura en la base fallan, se borran de Cloudinary las imágenes que esa corrida intentó subir. Si esa limpieza también falla, quedan en el **manifiesto** (`cloudinary-pendientes.json`) y `--cleanup` las borra.
+8. **Las imágenes que dejan de usarse no se borran** en ese momento (la web publicada todavía las muestra): se anotan en el manifiesto como `unused` y `--cleanup-unused` las borra **después de desplegar el frontend nuevo** (nunca borra una que la base vuelva a usar).
+9. **El manifiesto vive fuera del repositorio** (por defecto `~/.funtec-web`, o `CATALOG_STATE_DIR`); el script se niega si quedaría dentro.
+10. Si el destino es producción, al terminar recuerda recompilar y desplegar el frontend (technical-seo, "Prerender").
+
+**Cloudinary** se usa por su API REST con `fetch`, sin SDK (misma decisión que Brevo): carga con firma SHA-1 (verificada contra los ejemplos de su documentación), `overwrite=false`, sin seguir redirecciones. Documentación revisada el 8 de diciembre de 2026. Lo que **no** documenta (el campo `existing` de la respuesta y el cuerpo de "no encontrado" al borrar) no se usa. **No se ha probado contra Cloudinary real:** antes de cargar el catálogo de verdad conviene una subida de prueba con una cuenta de pruebas.
 
 ## Cotizaciones (`scripts/leads.ts`)
-- Herramienta **local** del propietario, con la conexión de administración, **distinta** de la de la API.
-- **Funciones (las únicas):**
-  - **Consultar** cotizaciones.
-  - **Filtrar** por estado, fechas, producto, estado de la notificación y consentimiento comercial.
-  - **Marcar como contactada.**
-  - **Registrar el retiro del consentimiento comercial** de un teléfono: guarda la fecha del retiro en todas sus cotizaciones y no cambia nada más. *Decidida por Claude el 23 de noviembre por delegación de Cristian*: la ley obliga a atender el retiro, y hacerlo a mano con SQL se presta a errores y no deja un registro uniforme.
-- **No cierra, no borra ni modifica cotizaciones de ninguna otra forma.** Cualquier función nueva necesita autorización expresa. Marcar un "reclamo en trámite" (Ley 1581) todavía no está aprobado (web-security-review, "Pendiente de aprobación").
-- Muestra los datos en la terminal. No exporta a archivos salvo que se pida, y nunca dentro del repo.
-- No es un endpoint, no se importa desde `src/` y no se despliega en el servidor.
+- Herramienta **local** del propietario, con la conexión de administración, **distinta** de la de la API. Uso: `npm run leads -- <comando>`. La lógica está en `scripts/lib/leads-core.ts` y `leads-run.ts`.
+- **Comandos (los únicos):**
+  - `list`: **consultar y filtrar** por `--status`, `--notification`, `--from` y `--to` (fechas en hora de Colombia, `--to` incluido), `--product`, `--service`, `--marketing yes|no|withdrawn` y `--limit` (20 por defecto, máximo 200).
+  - `show <id>`: el detalle, con los dos consentimientos. Acepta el id completo o un prefijo único de 8 o más caracteres.
+  - `contact <id>`: **marcar como contactada** (solo una `PENDING`; guarda `contactedAt`).
+  - `withdraw-marketing <teléfono>`: **registrar el retiro del consentimiento comercial**. Guarda la fecha del retiro en las cotizaciones de ese teléfono con consentimiento vigente y no cambia nada más. *Decidida por Claude el 23 de noviembre por delegación de Cristian*: la ley obliga a atender el retiro, y hacerlo a mano con SQL se presta a errores y no deja un registro uniforme.
+- Las dos escrituras piden confirmación (`s` en local; `PRODUCCION` en cualquier otra base). Consultar no pregunta.
+- **No cierra, no borra ni modifica cotizaciones de ninguna otra forma.** No existen comandos para eso, y una prueba lo comprueba. Cualquier función nueva necesita autorización expresa. Marcar un "reclamo en trámite" (Ley 1581) no entró en la fase 4 (web-security-review, "Pendiente de aprobación"). Tampoco existe todavía una forma de reponer un aviso de correo que quedó `FAILED`: necesitaría aprobación.
+- Muestra los datos en la terminal. No exporta a archivos, y nunca dentro del repo.
+- No es un endpoint, no se importa desde `src/` y no se despliega en el servidor (el build solo compila `src/`).
 - La eliminación por plazo de conservación o por solicitud de un titular **no se implementa** hasta que el propietario defina el plazo y el procedimiento (web-security-review, "Pendiente de aprobación").
+
 
 ## Logs
 - `pino` + `pino-http`, con un id por petición. Las reglas de qué no se registra están en web-security-review.
 
 ## Scripts de npm
-- Existen: `dev`, `dev:worker`, `build`, `start`, `start:local`, `start:worker`, `start:worker:local`, `typecheck`, `lint`, `test:unit` y `test:integration`; están en CLAUDE.md. Los de los scripts de catálogo y cotizaciones se confirman en el paso 4c.
+- Existen: `dev`, `dev:worker`, `build`, `start`, `start:local`, `start:worker`, `start:worker:local`, `catalog:load`, `leads`, `typecheck`, `lint`, `test:unit` y `test:integration`; están en CLAUDE.md.
 
 ## Decidido el 7 de diciembre de 2026 (fase 4)
 1. **Valores del worker (aprobados):** ciclo de 30 segundos, bloqueo de 5 minutos, lote de 10 y esperas de 1, 5, 15 y 60 minutos (5 intentos; el quinto fallido queda en `FAILED`).

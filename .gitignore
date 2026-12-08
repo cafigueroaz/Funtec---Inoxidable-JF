@@ -18,6 +18,9 @@ backend/src/generated/
 .env.*
 !.env.example
 
+# Catálogo real de trabajo (la carpeta de ejemplo sí se versiona)
+backend/data/catalog/
+
 # Pruebas
 coverage/
 test-results/

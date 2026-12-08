@@ -17,6 +17,8 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:test": "prisma migrate deploy --config prisma.test.config.ts",
     "db:seed": "prisma db seed",
+    "catalog:load": "tsx --env-file=.env.admin scripts/load-catalog.ts",
+    "leads": "tsx --env-file=.env.admin scripts/leads.ts",
     "start": "node dist/server.js",
     "start:local": "node --env-file=.env dist/server.js",
     "start:worker": "node dist/worker.js",

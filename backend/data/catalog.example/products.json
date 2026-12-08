@@ -1,0 +1,54 @@
+[
+  {
+    "slug": "producto-ejemplo-1",
+    "name": "Producto de ejemplo 1",
+    "seoTitle": "Producto de ejemplo 1 en acero inoxidable",
+    "metaDescription": "Texto de ejemplo para la descripción de un producto fabricado en acero inoxidable.",
+    "summary": "Resumen de ejemplo de un producto en acero inoxidable.",
+    "description": "Descripción de ejemplo. No es un producto real.",
+    "categorySlug": "bumpers",
+    "materials": ["STAINLESS_STEEL"],
+    "sortOrder": 1,
+    "status": "PUBLISHED",
+    "images": [{ "file": "ejemplo-1.png", "alt": "Imagen de ejemplo de Producto de ejemplo 1" }]
+  },
+  {
+    "slug": "producto-ejemplo-2",
+    "name": "Producto de ejemplo 2",
+    "seoTitle": "Producto de ejemplo 2 en acero inoxidable",
+    "metaDescription": "Texto de ejemplo para la descripción de otro producto fabricado en acero inoxidable.",
+    "summary": "Resumen de ejemplo de otro producto en acero inoxidable.",
+    "description": "Descripción de ejemplo. No es un producto real.",
+    "categorySlug": "tanques",
+    "materials": ["STAINLESS_STEEL"],
+    "sortOrder": 2,
+    "status": "PUBLISHED",
+    "images": [{ "file": "ejemplo-2.png", "alt": "Imagen de ejemplo de Producto de ejemplo 2" }]
+  },
+  {
+    "slug": "producto-ejemplo-3",
+    "name": "Producto de ejemplo 3",
+    "seoTitle": "Producto de ejemplo 3",
+    "metaDescription": "Texto de ejemplo para la descripción de un producto fabricado en otro material.",
+    "summary": "Resumen de ejemplo de un producto en otro material.",
+    "description": "Descripción de ejemplo. No es un producto real.",
+    "categorySlug": "bumpers",
+    "materials": ["PAINTED_IRON"],
+    "sortOrder": 3,
+    "status": "PUBLISHED",
+    "images": [{ "file": "ejemplo-3.png", "alt": "Imagen de ejemplo de Producto de ejemplo 3" }]
+  },
+  {
+    "slug": "producto-ejemplo-borrador",
+    "name": "Producto de ejemplo en borrador",
+    "seoTitle": "Producto de ejemplo en borrador",
+    "metaDescription": "Texto de ejemplo para un producto que todavía no se publica.",
+    "summary": "Resumen de ejemplo de un borrador.",
+    "description": "Descripción de ejemplo. No es un producto real.",
+    "categorySlug": "tanques",
+    "materials": ["STAINLESS_STEEL"],
+    "sortOrder": 4,
+    "status": "DRAFT",
+    "images": []
+  }
+]
