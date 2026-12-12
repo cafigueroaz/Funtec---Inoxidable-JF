@@ -79,7 +79,7 @@ Si la fase se reabre o algo cambia después, se actualiza el mismo archivo y se 
 
 Las Skills oficiales (frontend-design, angular-developer, angular-new-app y las de Prisma 7) **todavía no están instaladas**: se revisan y se aprueban antes.
 
-Las seis Skills técnicas (v3.1) quedaron aprobadas el 6 de diciembre de 2026; `modelo-y-esfuerzo` y `rapida` se crearon ese mismo día a pedido de Cristian. Cualquier cambio a una Skill se aprueba antes. Con la aprobación de la fase 4, `nodejs-express-typescript` pasó a v3.2 (7 de diciembre de 2026): OpenAPI en `src/docs/` y decisiones de la fase.
+Las seis Skills técnicas (v3.1) quedaron aprobadas el 6 de diciembre de 2026; `modelo-y-esfuerzo` y `rapida` se crearon ese mismo día a pedido de Cristian. Cualquier cambio a una Skill se aprueba antes. Durante la fase 4, con la aprobación de Cristian en cada paso, `nodejs-express-typescript` pasó a v3.4 (OpenAPI en `src/docs/`, worker, correo, carga del catálogo y `leads` tal como quedaron implementados) y `postgresql-prisma` a v3.2 (reclamo de notificaciones corregido).
 
 ## Antigravity
 
