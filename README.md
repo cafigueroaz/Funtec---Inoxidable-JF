@@ -2,7 +2,7 @@
 
 Nueva plataforma web de **FUNTEC – Inoxidable JF**: un taller de Bogotá que fabrica a la medida lujos y piezas en acero inoxidable para tractomulas, camiones y volquetas.
 
-> Estado: **Fase 4 en curso (pasos 4a, 4b y 4c hechos; falta cerrarla).** Fases 1 a 3 completadas. La API ya lee el catálogo publicado (`GET /products`, `/products/:slug`, `/categories`, `/services`, `/gallery`) y recibe cotizaciones (`POST /leads`), además de `GET /health`. Un worker aparte envía el aviso de cada cotización (4b; el proveedor de correo, Brevo, todavía no está configurado, así que los avisos esperan sin perderse). Dos herramientas locales del propietario cargan el catálogo (con Cloudinary) y consultan las cotizaciones (4c).
+> Estado: **Fase 4 completada (pasos 4a, 4b y 4c).** Fases 1 a 4 completadas. La API ya lee el catálogo publicado (`GET /products`, `/products/:slug`, `/categories`, `/services`, `/gallery`) y recibe cotizaciones (`POST /leads`), además de `GET /health`. Un worker aparte envía el aviso de cada cotización (4b; el proveedor de correo, Brevo, todavía no está configurado, así que los avisos esperan sin perderse). Dos herramientas locales del propietario cargan el catálogo (con Cloudinary) y consultan las cotizaciones (4c).
 
 ## Estructura
 
